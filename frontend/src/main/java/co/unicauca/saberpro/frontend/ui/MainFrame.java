@@ -46,7 +46,8 @@ public class MainFrame extends JFrame {
         panel.add(welcome);
         panel.add(Box.createVerticalStrut(4));
 
-        JLabel roleLabel = new JLabel(user.role().toString());
+        JLabel roleLabel = new JLabel(user.role() != null ? user.role().toString()
+                : "Sin rol asignado: pida a un administrador que le asigne uno en Keycloak");
         roleLabel.setForeground(UiTheme.TEXT);
         roleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
         panel.add(roleLabel);
