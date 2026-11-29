@@ -3,91 +3,96 @@ package co.unicauca.saberpro.user.service;
 import co.unicauca.saberpro.common.contract.Role;
 import co.unicauca.saberpro.user.access.IUserRepository;
 import co.unicauca.saberpro.user.domain.User;
-import co.unicauca.saberpro.user.domain.UserStatus;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
- * Servicio de dominio con la logica de negocio de "Gestion de usuarios":
- * registro, autenticacion y consulta de usuarios y revisores.
+ * Logica de negocio de "Gestion de usuarios": registro y consulta de
+ * usuarios, administradores y revisores.
  *
- * Principio de Inversion de Dependencias (DIP): UserService no depende de
- * clases concretas, sino de tres abstracciones (IUserRepository,
- * IPasswordPolicy, IPasswordHasher) inyectadas por constructor.
+ * Tercer corte: la autenticacion (login, tokens JWT) la hace Keycloak, no
+ * este servicio. Aqui quedan las reglas del registro antes de crear el
+ * usuario en Keycloak, y las consultas que usan los demas servicios.
+ *
+ * DIP: depende de dos abstracciones (IUserRepository e IPasswordPolicy),
+ * inyectadas por constructor.
  */
 public class UserService {
 
+    /** Login: 3 a 30 caracteres, letras minusculas, digitos, punto, guion o guion bajo. */
+    private static final Pattern LOGIN = Pattern.compile("[a-z0-9._-]{3,30}");
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+
     private final IUserRepository repository;
     private final IPasswordPolicy passwordPolicy;
-    private final IPasswordHasher passwordHasher;
 
-    public UserService(IUserRepository repository, IPasswordPolicy passwordPolicy,
-                       IPasswordHasher passwordHasher) {
+    public UserService(IUserRepository repository, IPasswordPolicy passwordPolicy) {
         this.repository = repository;
         this.passwordPolicy = passwordPolicy;
-        this.passwordHasher = passwordHasher;
     }
 
-    public OperationResult register(String login, String fullName, String email, Role role,
-                                    UserStatus status, String plainPassword) {
-
-        if (login == null || login.isBlank()) {
-            return OperationResult.fail("El nombre de usuario (login) es obligatorio.");
+    /**
+     * Registra un usuario en Keycloak con su rol.
+     *
+     * Reglas: login valido y libre, nombre y apellido (Keycloak exige ambos),
+     * correo valido (a el llegan las notificaciones), rol obligatorio,
+     * contrasena segun la politica, y el rol Administrador solo lo puede dar
+     * otro administrador.
+     *
+     * @param requestedByAdmin true si quien registra es un administrador autenticado.
+     */
+    public OperationResult register(String login, String fullName, String email, Role role, String plainPassword,
+                                    boolean requestedByAdmin) {
+        List<String> errors = new ArrayList<>();
+        String cleanLogin = login == null ? "" : login.trim().toLowerCase();
+        if (cleanLogin.isEmpty()) {
+            errors.add("El nombre de usuario (login) es obligatorio.");
+        } else if (!LOGIN.matcher(cleanLogin).matches()) {
+            errors.add("El login debe tener de 3 a 30 caracteres: letras, digitos, punto, guion o guion bajo.");
         }
-        if (fullName == null || fullName.isBlank()) {
-            return OperationResult.fail("El nombre completo es obligatorio.");
+        String cleanName = fullName == null ? "" : fullName.trim().replaceAll("\\s+", " ");
+        if (cleanName.isEmpty()) {
+            errors.add("El nombre completo es obligatorio.");
+        } else if (!cleanName.contains(" ")) {
+            errors.add("Escriba nombre y apellido.");
+        }
+        String cleanEmail = email == null ? "" : email.trim();
+        if (!EMAIL.matcher(cleanEmail).matches()) {
+            errors.add("Debe indicar un correo electronico valido: a el llegan las notificaciones.");
         }
         if (role == null) {
-            return OperationResult.fail("Debe seleccionar un rol.");
+            errors.add("Debe seleccionar un rol.");
+        } else if (role == Role.ADMINISTRADOR && !requestedByAdmin) {
+            errors.add("Solo un administrador puede registrar otro administrador.");
         }
-        if (status == null) {
-            return OperationResult.fail("Debe seleccionar un estado.");
+        errors.addAll(passwordPolicy.validate(plainPassword));
+        if (!errors.isEmpty()) {
+            return OperationResult.fail(errors);
         }
-
-        List<String> passwordErrors = passwordPolicy.validate(plainPassword);
-        if (!passwordErrors.isEmpty()) {
-            return OperationResult.fail(passwordErrors);
-        }
-
-        if (repository.existsByLogin(login)) {
+        if (repository.existsByLogin(cleanLogin)) {
             return OperationResult.fail("Ya existe un usuario registrado con ese login.");
         }
-
-        String hashed = passwordHasher.hash(plainPassword);
-        User newUser = new User(login, fullName, email, role, status, hashed);
-
-        boolean saved = repository.save(newUser);
-        return saved ? OperationResult.ok()
-                : OperationResult.fail("No fue posible guardar el usuario en la base de datos.");
-    }
-
-    public Optional<User> login(String login, String plainPassword) {
-        Optional<User> found = repository.findByLogin(login);
-        if (found.isEmpty()) {
-            return Optional.empty();
-        }
-
-        User user = found.get();
-        if (!user.isActive()) {
-            return Optional.empty();
-        }
-        if (plainPassword == null || !passwordHasher.verify(plainPassword, user.getPasswordHash())) {
-            return Optional.empty();
-        }
-        return Optional.of(user);
+        repository.create(User.newUser(cleanLogin, cleanName, cleanEmail, role), plainPassword);
+        return OperationResult.ok();
     }
 
     public Optional<User> findByLogin(String login) {
-        return repository.findByLogin(login);
+        return login == null || login.isBlank() ? Optional.empty() : repository.findByLogin(login.trim());
     }
 
     public List<User> listUsers() {
         return repository.list();
     }
 
-    /** HU04: el administrador solo puede asignar usuarios con rol REVISOR. */
+    public List<User> listByRole(Role role) {
+        return repository.listByRole(role);
+    }
+
+    /** HU04: el administrador solo puede asignar usuarios activos con rol REVISOR. */
     public List<User> listReviewers() {
-        return repository.listByRole(Role.REVISOR);
+        return repository.listByRole(Role.REVISOR).stream().filter(User::isActive).toList();
     }
 }

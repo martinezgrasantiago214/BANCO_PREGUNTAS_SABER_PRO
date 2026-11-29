@@ -5,59 +5,50 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Pruebas de la entidad User y de su estado. */
+/** Pruebas de la entidad User (vista del usuario de Keycloak). */
 class UserTest {
-
-    private User nuevoUsuario(UserStatus status) {
-        return new User("autor1", "Autor Uno", "autor1@unicauca.edu.co",
-                Role.AUTOR_PREGUNTAS, status, "hash-cifrado");
-    }
 
     @Test
     void elConstructorAsignaTodosLosDatos() {
-        User u = nuevoUsuario(UserStatus.ACTIVO);
+        User u = new User("kc-1", "autor1", "Autor Uno", "autor1@unicauca.edu.co", Role.AUTOR_PREGUNTAS,
+                UserStatus.ACTIVO);
 
+        assertEquals("kc-1", u.getId());
         assertEquals("autor1", u.getLogin());
         assertEquals("Autor Uno", u.getFullName());
         assertEquals("autor1@unicauca.edu.co", u.getEmail());
         assertEquals(Role.AUTOR_PREGUNTAS, u.getRole());
-        assertEquals(UserStatus.ACTIVO, u.getStatus());
-        assertEquals("hash-cifrado", u.getPasswordHash());
-    }
-
-    @Test
-    void unUsuarioActivoEstaHabilitado() {
-        assertTrue(nuevoUsuario(UserStatus.ACTIVO).isActive());
-    }
-
-    @Test
-    void unUsuarioInactivoNoEstaHabilitado() {
-        assertFalse(nuevoUsuario(UserStatus.INACTIVO).isActive());
-    }
-
-    @Test
-    void losSettersActualizanLosDatos() {
-        User u = new User();
-        u.setUserId(7);
-        u.setLogin("rev1");
-        u.setFullName("Revisor Uno");
-        u.setEmail("rev1@x.co");
-        u.setRole(Role.REVISOR);
-        u.setStatus(UserStatus.ACTIVO);
-        u.setPasswordHash("h");
-
-        assertEquals(7, u.getUserId());
-        assertEquals("rev1", u.getLogin());
-        assertEquals("Revisor Uno", u.getFullName());
-        assertEquals("rev1@x.co", u.getEmail());
-        assertEquals(Role.REVISOR, u.getRole());
-        assertEquals("h", u.getPasswordHash());
+        assertTrue(u.hasRole(Role.AUTOR_PREGUNTAS));
+        assertFalse(u.hasRole(Role.REVISOR));
         assertTrue(u.isActive());
     }
 
     @Test
+    void unUsuarioNuevoNoTieneIdYQuedaActivo() {
+        User u = User.newUser("rev1", "Revisor Uno", "r@x.co", Role.REVISOR);
+        assertNull(u.getId());
+        assertEquals(UserStatus.ACTIVO, u.getStatus());
+    }
+
+    @Test
+    void unUsuarioInactivoNoEstaHabilitado() {
+        assertFalse(new User("1", "x", "X Y", "x@y.co", Role.REVISOR, UserStatus.INACTIVO).isActive());
+    }
+
+    @Test
+    void separaNombreYApellidosParaKeycloak() {
+        User u = User.newUser("autor1", "  Maria  Fernanda Lopez Ruiz ", "m@x.co", Role.AUTOR_PREGUNTAS);
+        assertEquals("Maria", u.firstName());
+        assertEquals("Fernanda Lopez Ruiz", u.lastName());
+
+        User solo = User.newUser("autor2", "Prince", "p@x.co", Role.AUTOR_PREGUNTAS);
+        assertEquals("Prince", solo.firstName());
+        assertEquals("", solo.lastName());
+    }
+
+    @Test
     void toStringMuestraNombreLoginYRol() {
-        String texto = nuevoUsuario(UserStatus.ACTIVO).toString();
+        String texto = User.newUser("autor1", "Autor Uno", "a@x.co", Role.AUTOR_PREGUNTAS).toString();
         assertTrue(texto.contains("Autor Uno"));
         assertTrue(texto.contains("autor1"));
         assertTrue(texto.contains(Role.AUTOR_PREGUNTAS.getLabel()));

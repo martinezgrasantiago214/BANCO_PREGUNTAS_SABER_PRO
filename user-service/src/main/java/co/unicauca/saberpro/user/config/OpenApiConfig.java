@@ -1,7 +1,10 @@
 package co.unicauca.saberpro.user.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,8 +21,12 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI openApi() {
         return new OpenAPI()
-                .info(new Info().title("user-service").version("2.0.0")
+                .info(new Info().title("user-service").version("3.0.0")
                         .description("Gestion de usuarios: autenticacion, registro y consulta."))
-                .servers(List.of(new Server().url("/")));
+                .servers(List.of(new Server().url("/")))
+                // Tercer corte: boton "Authorize" de Swagger para pegar el token JWT de Keycloak.
+                .components(new Components().addSecuritySchemes("bearer-jwt", new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
+                .addSecurityItem(new SecurityRequirement().addList("bearer-jwt"));
     }
 }
