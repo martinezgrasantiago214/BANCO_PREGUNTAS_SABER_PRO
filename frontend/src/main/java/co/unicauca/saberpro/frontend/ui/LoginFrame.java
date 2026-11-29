@@ -7,7 +7,11 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
-/** Ventana de autenticacion. */
+/**
+ * Ventana de autenticacion. Tercer corte: el usuario y la clave se envian
+ * solo a Keycloak, que devuelve el token JWT con el que el frontend llama al
+ * API Gateway.
+ */
 public class LoginFrame extends JFrame {
 
     private final AppContext context;

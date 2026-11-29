@@ -16,7 +16,8 @@ public class RegisterFrame extends JFrame {
     private final JTextField txtFullName = new JTextField(18);
     private final JTextField txtEmail = new JTextField(18);
     private final JPasswordField txtPassword = new JPasswordField(18);
-    private final JComboBox<Role> cmbRole = new JComboBox<>(Role.values());
+    /** El auto-registro solo ofrece Autor y Revisor: el rol Administrador lo asigna un administrador en Keycloak. */
+    private final JComboBox<Role> cmbRole = new JComboBox<>(new Role[]{Role.AUTOR_PREGUNTAS, Role.REVISOR});
 
     public RegisterFrame(AppContext context) {
         super("Registro de usuario");

@@ -24,6 +24,16 @@ public class ApiException extends RuntimeException {
         return messages;
     }
 
+    /** 401: no hay sesion o el token vencio; hay que volver a iniciar sesion. */
+    public boolean isUnauthorized() {
+        return status == 401;
+    }
+
+    /** 403: el rol del usuario no tiene permiso para la operacion. */
+    public boolean isForbidden() {
+        return status == 403;
+    }
+
     /** El caso de uso todavia no esta implementado en el backend (responde 501 con su issue de Jira). */
     public boolean isPendingFeature() {
         return status == NOT_IMPLEMENTED;
