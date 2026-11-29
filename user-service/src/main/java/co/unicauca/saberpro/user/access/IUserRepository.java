@@ -7,22 +7,28 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Abstraccion (puerto) para la persistencia de usuarios.
- *
- * Principio de Inversion de Dependencias (DIP): UserService depende de esta
- * abstraccion y no de una implementacion concreta (SQLite, memoria, etc.).
+ * Puerto del directorio de usuarios (DIP). UserService depende de esta
+ * abstraccion; en ejecucion la implementa {@link KeycloakUserRepository}
+ * (Admin REST API de Keycloak) y en las pruebas un doble en memoria.
  */
 public interface IUserRepository {
 
-    boolean save(User newUser);
-
-    boolean update(User user);
+    /**
+     * Crea el usuario con su contrasena y su rol.
+     *
+     * @throws co.unicauca.saberpro.common.web.ConflictException si ya existe el login o el correo.
+     * @throws co.unicauca.saberpro.common.web.BusinessException si el proveedor rechaza los datos (p. ej. su politica de claves).
+     */
+    User create(User newUser, String plainPassword);
 
     Optional<User> findByLogin(String login);
 
-    boolean existsByLogin(String login);
-
-    List<User> list();
+    default boolean existsByLogin(String login) {
+        return findByLogin(login).isPresent();
+    }
 
     List<User> listByRole(Role role);
+
+    /** Todos los usuarios con algun rol del sistema. */
+    List<User> list();
 }

@@ -4,7 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- Contexto "Gestion de Usuarios" (Identity & Access): login, registro y consulta de usuarios. -->
+    <!-- Contexto "Gestion de Usuarios" (Identity & Access). Tercer corte: adaptador sobre Keycloak
+         (Admin REST API); el login y los tokens JWT los emite Keycloak. -->
     <parent>
         <groupId>co.unicauca.saberpro</groupId>
         <artifactId>banco-preguntas-saber-pro</artifactId>
@@ -31,9 +32,10 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
         </dependency>
+        <!-- Tercer corte: valida los tokens JWT de Keycloak -->
         <dependency>
-            <groupId>org.xerial</groupId>
-            <artifactId>sqlite-jdbc</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
