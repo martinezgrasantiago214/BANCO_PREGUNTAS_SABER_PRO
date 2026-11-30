@@ -25,4 +25,10 @@ public interface QuestionState {
     QuestionState reject();
 
     QuestionState delete();
+
+    /** HU06: solo de una pregunta Rechazada se puede sacar una version mejorada. */
+    boolean isRevisable();
+
+    /** HU06: empieza una version mejorada; devuelve el estado en que nace la nueva version. */
+    QuestionState startRevision();
 }
