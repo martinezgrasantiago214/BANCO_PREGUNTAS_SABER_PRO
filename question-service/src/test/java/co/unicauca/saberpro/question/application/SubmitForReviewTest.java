@@ -105,6 +105,21 @@ class SubmitForReviewTest {
         assertEquals(q.getId(), event.questionId());
         assertEquals("autor1", event.authorLogin());
         assertEquals(q.getDirectQuestion(), event.directQuestion());
+        assertEquals(1, event.questionVersion());
+    }
+
+    @Test
+    void elEventoLlevaLaVersionDeUnaVersionMejorada() {
+        Question v3 = Question.builder().type("MULTIPLE_CHOICE").fromRequest(TestData.validRequest("x"))
+                .version(3).build();
+        repository.save(v3);
+
+        service.submitForReview(v3.getId(), "autor1");
+
+        QuestionSubmittedForReviewEvent event = assertInstanceOf(QuestionSubmittedForReviewEvent.class,
+                published.get(0));
+        assertEquals(3, event.questionVersion());
+        assertEquals(3, service.findById(v3.getId()).getVersion());
     }
 
     @Test

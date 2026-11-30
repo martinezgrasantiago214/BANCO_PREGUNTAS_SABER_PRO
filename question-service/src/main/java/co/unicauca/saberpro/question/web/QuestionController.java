@@ -7,6 +7,7 @@ import co.unicauca.saberpro.question.web.QuestionDtos.PageResponse;
 import co.unicauca.saberpro.question.web.QuestionDtos.QuestionInput;
 import co.unicauca.saberpro.question.web.QuestionDtos.QuestionResponse;
 import co.unicauca.saberpro.question.web.QuestionDtos.QuestionTypeResponse;
+import co.unicauca.saberpro.question.web.QuestionDtos.QuestionVersionResponse;
 import co.unicauca.saberpro.question.web.QuestionDtos.SubmitReviewInput;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,9 +23,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** API REST de preguntas. Los casos de uso pendientes responden 501 indicando su issue de Jira. */
+/** API REST de preguntas (HU01, HU02, HU03 y HU06). */
 @RestController
 @RequestMapping("/api/questions")
 @Tag(name = "Preguntas")
@@ -73,6 +75,22 @@ public class QuestionController {
     @Operation(summary = "HU02: Borrador -> Pendiente de revision [PSP-21]")
     public QuestionResponse submitForReview(@PathVariable String id, @RequestBody SubmitReviewInput input) {
         return QuestionResponse.from(service.submitForReview(id, input.authorLogin()));
+    }
+
+    @PostMapping("/{id}/revisions")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "HU06: crea la version mejorada de una pregunta Rechazada (vuelve a Borrador, version + 1)")
+    public QuestionResponse revise(@PathVariable String id, @RequestBody QuestionInput input) {
+        return QuestionResponse.from(service.revise(id, input.toRequest()));
+    }
+
+    @GetMapping("/{id}/versions")
+    @Operation(summary = "HU06: versiones de una pregunta, de la primera a la actual")
+    public List<QuestionVersionResponse> versions(@PathVariable String id) {
+        List<QuestionVersionResponse> versions = new ArrayList<>(service.listVersions(id).stream()
+                .map(QuestionVersionResponse::archived).toList());
+        versions.add(QuestionVersionResponse.current(service.findById(id)));
+        return versions;
     }
 
     @GetMapping("/types")

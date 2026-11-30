@@ -4,6 +4,7 @@ import co.unicauca.saberpro.common.contract.EvaluationVerdict;
 import co.unicauca.saberpro.common.contract.QuestionStatus;
 import co.unicauca.saberpro.common.events.QuestionCreatedEvent;
 import co.unicauca.saberpro.common.events.QuestionEvaluatedEvent;
+import co.unicauca.saberpro.common.events.QuestionRevisedEvent;
 import co.unicauca.saberpro.common.events.QuestionSubmittedForReviewEvent;
 import co.unicauca.saberpro.common.web.BusinessException;
 import co.unicauca.saberpro.common.web.ConflictException;
@@ -14,11 +15,16 @@ import co.unicauca.saberpro.question.access.PagedResult;
 import co.unicauca.saberpro.question.access.QuestionFilterCriteria;
 import co.unicauca.saberpro.question.domain.Question;
 import co.unicauca.saberpro.question.domain.QuestionRequest;
+import co.unicauca.saberpro.question.domain.QuestionVersion;
 import co.unicauca.saberpro.question.domain.factory.QuestionFactory;
 import co.unicauca.saberpro.question.domain.factory.QuestionFactoryRegistry;
+import co.unicauca.saberpro.question.domain.state.InvalidStateTransitionException;
 import co.unicauca.saberpro.common.events.DomainEventBus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -27,6 +33,8 @@ import java.util.List;
  * de negocio propias.
  */
 public class QuestionApplicationService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(QuestionApplicationService.class);
 
     private final IQuestionRepository repository;
     private final QuestionFactoryRegistry factories;
@@ -143,6 +151,8 @@ public class QuestionApplicationService {
                 .type(current.getType())
                 .fromRequest(data)
                 .createdAt(current.getCreatedAt())
+                .version(current.getVersion())
+                .revisedAt(current.getRevisedAt())
                 .status(current.getStatus())
                 .build();
         if (!repository.update(updated)) {
@@ -160,6 +170,9 @@ public class QuestionApplicationService {
      * se publica QuestionSubmittedForReviewEvent (question.submitted), que el
      * review-service consume para que el administrador pueda asignar
      * revisores (HU04).
+     *
+     * HU06: el evento lleva la version de la pregunta. Una version mayor que
+     * 1 es una version mejorada y el review-service abre una ronda nueva.
      */
     public synchronized Question submitForReview(String id, String authorLogin) {
         Question question = findById(id);
@@ -170,9 +183,70 @@ public class QuestionApplicationService {
         if (!repository.update(question)) {
             throw new IllegalStateException("No fue posible guardar el cambio de estado de la pregunta " + id + ".");
         }
-        eventBus.publish(new QuestionSubmittedForReviewEvent(question.getId(), question.getAuthorLogin(),
-                question.getDirectQuestion(), Instant.now()));
+        eventBus.publish(new QuestionSubmittedForReviewEvent(question.getId(), question.getVersion(),
+                question.getAuthorLogin(), question.getDirectQuestion(), Instant.now()));
         return question;
+    }
+
+    /**
+     * HU06: el autor saca una version mejorada de su pregunta Rechazada,
+     * corrigiendo lo que le senalaron los revisores.
+     *
+     * <ol>
+     *   <li>Solo el autor puede hacerlo (si no, 403).</li>
+     *   <li>El patron State decide si se puede: solo desde Rechazada (si no,
+     *       InvalidStateTransitionException, 409).</li>
+     *   <li>El contenido nuevo pasa por la misma validacion estructural de la
+     *       fabrica del tipo (400 con todos los errores). El tipo y el autor
+     *       no cambian.</li>
+     *   <li>La version anterior se archiva y la mejorada (version + 1, en
+     *       Borrador) reemplaza a la pregunta, en una sola operacion.</li>
+     *   <li>Se publica QuestionRevisedEvent (question.revised).</li>
+     * </ol>
+     *
+     * La version mejorada queda en Borrador: el autor la puede seguir editando
+     * y la envia a revision con {@link #submitForReview}.
+     */
+    public synchronized Question revise(String id, QuestionRequest request) {
+        if (request == null) {
+            throw new BusinessException("Debe enviar el contenido de la version mejorada.");
+        }
+        Question current = findById(id);
+        String author = request.getAuthorLogin() == null ? null : request.getAuthorLogin().trim();
+        if (!current.isAuthoredBy(author)) {
+            throw new ForbiddenOperationException("Solo el autor de la pregunta puede crear una version mejorada.");
+        }
+        if (!current.isRevisable()) {
+            // Se valida antes del contenido para responder 409 aunque el contenido tambien tenga errores.
+            throw new InvalidStateTransitionException(current.getStatus(), "crear una version mejorada de");
+        }
+
+        QuestionRequest clean = request.normalized();
+        QuestionRequest data = new QuestionRequest(current.getType(), clean.getContext(),
+                clean.getDirectQuestion(), clean.getDistractors(), clean.getCorrectAnswer(),
+                clean.getJustification(), clean.getBibliography(), clean.getCompetence(),
+                clean.getTopic(), clean.getSubtopic(), clean.getDifficultyLevel(), current.getAuthorLogin());
+        factories.forType(current.getType())
+                .orElseThrow(() -> new BusinessException("No hay una fabrica para el tipo " + current.getType()))
+                .validate(data);
+
+        LocalDateTime now = LocalDateTime.now();
+        Question improved = current.revise(data, now);
+        if (!repository.saveRevision(QuestionVersion.of(current, now), improved)) {
+            throw new IllegalStateException("No fue posible guardar la version mejorada de la pregunta " + id + ".");
+        }
+        eventBus.publish(new QuestionRevisedEvent(improved.getId(), improved.getVersion(),
+                improved.getAuthorLogin(), improved.getDirectQuestion(), Instant.now()));
+        return improved;
+    }
+
+    /**
+     * HU06: versiones anteriores de una pregunta (las archivadas), de la mas
+     * antigua a la mas reciente. La version actual es la propia pregunta.
+     */
+    public List<QuestionVersion> listVersions(String id) {
+        findById(id);
+        return repository.findVersions(id);
     }
 
     /**
@@ -186,6 +260,10 @@ public class QuestionApplicationService {
      * Es idempotente: RabbitMQ puede entregar el mismo evento mas de una vez,
      * y si la pregunta ya tiene el estado del veredicto no se hace nada.
      *
+     * HU06: un veredicto de otra version (por ejemplo, uno atrasado de la
+     * version 1 que llega cuando el autor ya saco la version 2) se ignora:
+     * solo cuenta la evaluacion de la version actual.
+     *
      * @return la pregunta con su estado final.
      */
     public synchronized Question applyEvaluation(QuestionEvaluatedEvent event) {
@@ -193,6 +271,11 @@ public class QuestionApplicationService {
             throw new BusinessException("El evento de evaluacion no trae la pregunta o el veredicto.");
         }
         Question question = findById(event.questionId());
+        if (event.questionVersion() != question.getVersion()) {
+            LOGGER.info("Veredicto de la version {} de la pregunta {} ignorado: la version actual es la {}",
+                    event.questionVersion(), question.getId(), question.getVersion());
+            return question;
+        }
         boolean approve = event.verdict() == EvaluationVerdict.APROBADA;
         QuestionStatus target = approve ? QuestionStatus.APROBADA : QuestionStatus.RECHAZADA;
         if (question.getStatus() == target) {
