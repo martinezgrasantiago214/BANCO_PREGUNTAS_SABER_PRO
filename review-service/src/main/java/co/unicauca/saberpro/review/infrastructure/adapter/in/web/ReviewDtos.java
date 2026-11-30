@@ -20,13 +20,13 @@ public final class ReviewDtos {
     }
 
     /**
-     * Cuerpo de POST /api/reviews/assignments (HU04). assignedBy es el
-     * administrador que asigna (en #49 pasa a salir del token).
+     * Cuerpo de POST /api/reviews/assignments (HU04). El campo assignedBy se
+     * acepta por compatibilidad, pero se ignora: el administrador es el del token.
      */
     public record AssignReviewersInput(String questionId, List<String> reviewers, String assignedBy) {
     }
 
-    /** Cuerpo de POST /api/reviews/evaluations (HU05). reviewerLogin es el revisor (en #49 pasa a salir del token). */
+    /** Cuerpo de POST /api/reviews/evaluations (HU05). reviewerLogin se ignora: el revisor es el del token. */
     public record EvaluationInput(String questionId, String reviewerLogin, EvaluationVerdict verdict,
                                   String observations) {
     }

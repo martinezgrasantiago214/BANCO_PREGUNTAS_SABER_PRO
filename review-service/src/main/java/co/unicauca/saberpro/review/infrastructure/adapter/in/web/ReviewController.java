@@ -1,5 +1,9 @@
 package co.unicauca.saberpro.review.infrastructure.adapter.in.web;
 
+import co.unicauca.saberpro.common.contract.Role;
+import co.unicauca.saberpro.common.security.AuthenticatedUser;
+import co.unicauca.saberpro.common.security.CurrentUserProvider;
+import co.unicauca.saberpro.common.web.ForbiddenOperationException;
 import co.unicauca.saberpro.review.application.port.in.AssignReviewersUseCase;
 import co.unicauca.saberpro.review.application.port.in.AssignReviewersUseCase.AssignReviewersCommand;
 import co.unicauca.saberpro.review.application.port.in.EvaluateQuestionUseCase;
@@ -18,6 +22,7 @@ import co.unicauca.saberpro.review.infrastructure.adapter.in.web.ReviewDtos.Revi
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,13 +37,10 @@ import java.util.List;
 /**
  * Adaptador de entrada (REST) de la revision por pares: HU04, HU05 y HU06.
  *
- * Solo traduce HTTP <-> casos de uso; las reglas las decide el dominio.
- *
- * Mientras no llega la seguridad con Keycloak (issue #49), la identidad viaja
- * en la peticion como en el segundo corte: quien asigna en {@code assignedBy},
- * quien evalua en {@code reviewerLogin} y quien consulta el historial en el
- * parametro opcional {@code requester} (sin el, la consulta no se restringe).
- * En #49 todo esto pasa a salir del token JWT.
+ * Solo traduce HTTP <-> casos de uso. La identidad (quien asigna, quien
+ * evalua, quien consulta) sale del token JWT de Keycloak a traves de
+ * {@link CurrentUserProvider}; la autorizacion por rol se declara con
+ * {@code @PreAuthorize} y las reglas finas las decide el dominio.
  */
 @RestController
 @RequestMapping("/api/reviews")
@@ -48,15 +50,18 @@ public class ReviewController {
     private final AssignReviewersUseCase assignReviewers;
     private final EvaluateQuestionUseCase evaluateQuestion;
     private final ReviewQueries queries;
+    private final CurrentUserProvider currentUser;
 
     public ReviewController(AssignReviewersUseCase assignReviewers, EvaluateQuestionUseCase evaluateQuestion,
-                            ReviewQueries queries) {
+                            ReviewQueries queries, CurrentUserProvider currentUser) {
         this.assignReviewers = assignReviewers;
         this.evaluateQuestion = evaluateQuestion;
         this.queries = queries;
+        this.currentUser = currentUser;
     }
 
     @GetMapping("/pending-questions")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @Operation(summary = "HU04: preguntas que esperan veredicto y que el administrador puede asignar [PSP-30]")
     public List<PendingQuestionResponse> pendingQuestions() {
         return queries.pendingQuestions().stream().map(PendingQuestionResponse::from).toList();
@@ -64,9 +69,10 @@ public class ReviewController {
 
     @PostMapping("/assignments")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @Operation(summary = "HU04: asigna entre 1 y 3 revisores a la ronda actual [PSP-31..34]")
     public List<AssignmentResponse> assign(@RequestBody AssignReviewersInput input) {
-        String admin = input.assignedBy();
+        String admin = currentUser.current().login();
         List<ReviewerAssignment> created = assignReviewers.assign(
                 new AssignReviewersCommand(input.questionId(), input.reviewers(), admin));
         QuestionReview review = queries.history(input.questionId(), admin, true);
@@ -75,16 +81,23 @@ public class ReviewController {
     }
 
     @GetMapping("/assignments")
-    @Operation(summary = "HU05: preguntas asignadas a un revisor [PSP-45]")
-    public List<AssignmentResponse> assignedTo(@RequestParam String reviewer) {
-        return queries.assignedTo(reviewer.trim()).stream().map(AssignmentResponse::from).toList();
+    @PreAuthorize("hasAnyRole('REVISOR', 'ADMINISTRADOR')")
+    @Operation(summary = "HU05: preguntas asignadas a un revisor (por defecto, al usuario autenticado) [PSP-45]")
+    public List<AssignmentResponse> assignedTo(@RequestParam(required = false) String reviewer) {
+        Caller user = new Caller(currentUser.current());
+        String target = reviewer == null || reviewer.isBlank() ? user.login() : reviewer.trim();
+        if (!target.equals(user.login()) && !user.admin()) {
+            throw new ForbiddenOperationException("Un revisor solo puede consultar sus propias asignaciones.");
+        }
+        return queries.assignedTo(target).stream().map(AssignmentResponse::from).toList();
     }
 
     @PostMapping("/evaluations")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "HU05: el revisor aprueba o rechaza con observaciones [PSP-47..49]")
+    @PreAuthorize("hasRole('REVISOR')")
+    @Operation(summary = "HU05: el revisor autenticado aprueba o rechaza con observaciones [PSP-47..49]")
     public EvaluationResponse evaluate(@RequestBody EvaluationInput input) {
-        String reviewer = input.reviewerLogin();
+        String reviewer = currentUser.current().login();
         Evaluation evaluation = evaluateQuestion.evaluate(new EvaluateQuestionCommand(input.questionId(), reviewer,
                 input.verdict(), input.observations()));
         QuestionReview review = queries.history(input.questionId(), reviewer, false);
@@ -92,22 +105,25 @@ public class ReviewController {
     }
 
     @GetMapping("/evaluations")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "HU05/HU06: evaluaciones y observaciones de todas las rondas de una pregunta [PSP-47]")
-    public List<EvaluationResponse> evaluations(@RequestParam String questionId,
-                                                @RequestParam(required = false) String requester) {
-        return ReviewDtos.evaluationsOf(reviewFor(questionId, requester));
+    public List<EvaluationResponse> evaluations(@RequestParam String questionId) {
+        Caller user = new Caller(currentUser.current());
+        return ReviewDtos.evaluationsOf(queries.history(questionId, user.login(), user.admin()));
     }
 
     @GetMapping("/history/{questionId}")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "HU06: historial de revisiones (rondas, revisores, veredictos y observaciones)")
-    public ReviewHistoryResponse history(@PathVariable String questionId,
-                                         @RequestParam(required = false) String requester) {
-        return ReviewHistoryResponse.from(reviewFor(questionId, requester));
+    public ReviewHistoryResponse history(@PathVariable String questionId) {
+        Caller user = new Caller(currentUser.current());
+        return ReviewHistoryResponse.from(queries.history(questionId, user.login(), user.admin()));
     }
 
-    /** Sin {@code requester} no se restringe la consulta (comportamiento del segundo corte, hasta #49). */
-    private QuestionReview reviewFor(String questionId, String requester) {
-        boolean anonymous = requester == null || requester.isBlank();
-        return queries.history(questionId, anonymous ? null : requester.trim(), anonymous);
+    /** Login y si es administrador, tomados del token. */
+    private record Caller(String login, boolean admin) {
+        Caller(AuthenticatedUser user) {
+            this(user.login(), user.hasRole(Role.ADMINISTRADOR));
+        }
     }
 }
