@@ -17,11 +17,13 @@ class QuestionDetailFormatterTest {
         QuestionView q = new QuestionView("q-1", "MULTIPLE_CHOICE", "Un contexto", "¿Una pregunta?",
                 List.of("Capas", "Microkernel", "Broker", "Eventos"), "Microkernel", "Una justificacion",
                 "Una bibliografia", "Arquitectura", "Patrones", "Microkernel", DifficultyLevel.MEDIO,
-                QuestionStatus.BORRADOR, "Borrador", "#FFE082", true, "autor1", "2026-10-31T10:00:00");
+                QuestionStatus.BORRADOR, "Borrador", "#FFE082", true, "autor1", "2026-10-31T10:00:00", 1, false,
+                null);
 
         String text = QuestionDetailFormatter.format(q);
 
         assertTrue(text.contains("Estado: Borrador"));
+        assertTrue(text.contains("Version: 1\n"));
         assertTrue(text.contains("Un contexto"));
         assertTrue(text.contains("¿Una pregunta?"));
         assertTrue(text.contains("A) Capas\n"));
@@ -30,5 +32,14 @@ class QuestionDetailFormatterTest {
         assertTrue(text.contains("Una bibliografia"));
         assertTrue(text.contains("Subtema: Microkernel"));
         assertTrue(text.contains("Nivel de dificultad: Medio"));
+    }
+
+    @Test
+    void unaVersionMejoradaMuestraSuNumeroYFecha() {
+        QuestionView v2 = new QuestionView("q-1", "MULTIPLE_CHOICE", "Contexto", "¿Pregunta?", List.of("A", "B"),
+                "A", null, null, null, null, null, null, QuestionStatus.BORRADOR, "Borrador", "#FFE082", true,
+                "autor1", "2026-10-31T10:00:00", 2, false, "2026-11-20T09:15:00");
+
+        assertTrue(QuestionDetailFormatter.format(v2).contains("Version: 2 (version mejorada del 2026-11-20 09:15)"));
     }
 }

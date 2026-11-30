@@ -53,6 +53,9 @@ import java.util.List;
  *   <li>HU02 (PSP-21, PSP-22): "Enviar a revision" pasa un Borrador a
  *       Pendiente de revision; cada estado se ve con su color y hay una
  *       leyenda.</li>
+ *   <li>HU06: columna Version; "Historial de revisiones" muestra las rondas,
+ *       veredictos y observaciones; "Crear version mejorada" abre el
+ *       formulario de la version siguiente de una pregunta Rechazada.</li>
  * </ul>
  *
  * Toda la comunicacion pasa por la fachada (BancoPreguntasFacade), que llama
@@ -62,8 +65,10 @@ import java.util.List;
 public class MyQuestionsFrame extends JFrame implements Observer {
 
     private static final String ALL_STATES = "Todos los estados";
-    private static final String[] COLUMNS = {"Pregunta", "Tema", "Competencia", "Dificultad", "Estado", "Creada"};
+    private static final String[] COLUMNS = {"Pregunta", "Tema", "Competencia", "Dificultad", "Estado", "Version",
+        "Creada"};
     private static final int STATUS_COLUMN = 4;
+    private static final int VERSION_COLUMN = 5;
 
     private final AppContext context;
     private final MyQuestionsQuery query = new MyQuestionsQuery();
@@ -88,6 +93,8 @@ public class MyQuestionsFrame extends JFrame implements Observer {
     private final JButton btnDetail = UiTheme.secondaryButton("Ver detalle");
     private final JButton btnEdit = UiTheme.primaryButton("Editar");
     private final JButton btnSubmit = UiTheme.primaryButton("Enviar a revision");
+    private final JButton btnHistory = UiTheme.secondaryButton("Historial de revisiones");
+    private final JButton btnRevise = UiTheme.primaryButton("Crear version mejorada");
     /** Evita que limpiar los campos dispare una busqueda por cada campo que se borra. */
     private boolean resettingFilters;
 
@@ -211,7 +218,11 @@ public class MyQuestionsFrame extends JFrame implements Observer {
         table.getColumnModel().getColumn(2).setPreferredWidth(140);
         table.getColumnModel().getColumn(3).setPreferredWidth(70);
         table.getColumnModel().getColumn(STATUS_COLUMN).setPreferredWidth(140);
-        table.getColumnModel().getColumn(5).setPreferredWidth(90);
+        table.getColumnModel().getColumn(VERSION_COLUMN).setPreferredWidth(60);
+        table.getColumnModel().getColumn(6).setPreferredWidth(90);
+        DefaultTableCellRenderer centered = new DefaultTableCellRenderer();
+        centered.setHorizontalAlignment(SwingConstants.CENTER);
+        table.getColumnModel().getColumn(VERSION_COLUMN).setCellRenderer(centered);
         table.getColumnModel().getColumn(STATUS_COLUMN).setCellRenderer(new StatusRenderer());
         table.getSelectionModel().addListSelectionListener(e -> updateActions());
         table.addMouseListener(new MouseAdapter() {
@@ -265,9 +276,13 @@ public class MyQuestionsFrame extends JFrame implements Observer {
         JButton btnClose = UiTheme.secondaryButton("Cerrar");
         btnClose.addActionListener(e -> dispose());
         btnSubmit.addActionListener(e -> submitSelected());
+        btnHistory.addActionListener(e -> showHistory());
+        btnRevise.addActionListener(e -> reviseSelected());
         actions.add(btnDetail);
+        actions.add(btnHistory);
         actions.add(btnEdit);
         actions.add(btnSubmit);
+        actions.add(btnRevise);
         actions.add(btnClose);
         footer.add(actions, BorderLayout.SOUTH);
         return footer;
@@ -316,7 +331,7 @@ public class MyQuestionsFrame extends JFrame implements Observer {
         tableModel.setRowCount(0);
         for (QuestionView q : rows) {
             tableModel.addRow(new Object[]{q.directQuestion(), q.topic(), q.competence(),
-                    q.difficultyLevel() != null ? q.difficultyLevel().toString() : "", q,
+                    q.difficultyLevel() != null ? q.difficultyLevel().toString() : "", q, "v" + q.version(),
                     shortDate(q.createdAt())});
         }
         reselect(selectedId);
@@ -357,6 +372,47 @@ public class MyQuestionsFrame extends JFrame implements Observer {
         btnSubmit.setToolTipText(q == null ? "Seleccione una pregunta."
                 : draft ? "Pasar la pregunta de Borrador a Pendiente de revision."
                 : "Solo se envian a revision las preguntas en Borrador (esta en " + q.statusLabel() + ").");
+        btnHistory.setEnabled(q != null);
+        btnRevise.setEnabled(q != null && q.revisable());
+        btnRevise.setToolTipText(q == null ? "Seleccione una pregunta."
+                : q.revisable() ? "Crear la version " + (q.version() + 1) + " corrigiendo lo que senalo el revisor."
+                : "Solo se crea una version mejorada de una pregunta Rechazada (esta en " + q.statusLabel() + ").");
+    }
+
+    /** HU06: rondas de revision, veredictos, observaciones y versiones de la pregunta seleccionada. */
+    private void showHistory() {
+        QuestionView q = selectedQuestion();
+        if (q != null) {
+            new ReviewHistoryDialog(this, context, q).setVisible(true);
+        }
+    }
+
+    /**
+     * HU06: abre el formulario de la version mejorada de la pregunta Rechazada
+     * seleccionada, con las observaciones de la ultima evaluacion a la vista.
+     */
+    private void reviseSelected() {
+        QuestionView q = selectedQuestion();
+        if (q == null || !q.revisable()) {
+            return;
+        }
+        QuestionView latest;
+        String observations;
+        try {
+            latest = context.getFacade().findQuestion(q.id());
+            observations = latest.revisable()
+                    ? context.getFacade().reviewHistory(q.id()).latestObservations() : null;
+        } catch (ApiException ex) {
+            Dialogs.showApiError(this, ex, "No fue posible abrir la pregunta");
+            return;
+        }
+        if (!latest.revisable()) {
+            JOptionPane.showMessageDialog(this, "Ya no se puede crear una version mejorada: la pregunta esta en "
+                    + latest.statusLabel() + ".", "Version mejorada no disponible", JOptionPane.WARNING_MESSAGE);
+            loadPage();
+            return;
+        }
+        CreateQuestionFrame.forRevision(context, latest, observations).setVisible(true);
     }
 
     /**

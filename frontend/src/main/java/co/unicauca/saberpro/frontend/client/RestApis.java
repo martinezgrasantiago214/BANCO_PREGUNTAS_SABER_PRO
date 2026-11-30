@@ -8,7 +8,9 @@ import co.unicauca.saberpro.frontend.model.Models.EvaluationView;
 import co.unicauca.saberpro.frontend.model.Models.PageView;
 import co.unicauca.saberpro.frontend.model.Models.PendingQuestionView;
 import co.unicauca.saberpro.frontend.model.Models.QuestionForm;
+import co.unicauca.saberpro.frontend.model.Models.QuestionVersionView;
 import co.unicauca.saberpro.frontend.model.Models.QuestionView;
+import co.unicauca.saberpro.frontend.model.Models.ReviewHistoryView;
 import co.unicauca.saberpro.frontend.model.Models.UserView;
 import com.fasterxml.jackson.core.type.TypeReference;
 
@@ -28,17 +30,35 @@ public final class RestApis {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
+    /**
+     * Usuarios. Tercer corte: el login es con Keycloak. La clave se envia solo
+     * a Keycloak (AuthSession guarda los tokens en memoria) y luego se piden
+     * los datos del usuario al user-service con el token recien emitido
+     * (GET /api/users/me).
+     */
     public static final class RestUserApi implements UserApi {
         private final ApiClient client;
+        private final AuthSession session;
 
-        public RestUserApi(ApiClient client) {
+        public RestUserApi(ApiClient client, AuthSession session) {
             this.client = client;
+            this.session = session;
         }
 
         @Override
         public UserView login(String login, String password) {
-            return client.post("/api/auth/login", Map.of("login", login, "password", password),
-                    new TypeReference<>() { });
+            session.login(login, password);
+            try {
+                return client.get("/api/users/me", new TypeReference<>() { });
+            } catch (ApiException ex) {
+                session.logout();
+                throw ex;
+            }
+        }
+
+        @Override
+        public void logout() {
+            session.logout();
         }
 
         @Override
@@ -96,9 +116,19 @@ public final class RestApis {
         }
 
         @Override
-        public QuestionView submitForReview(String id, String authorLogin) {
-            return client.patch("/api/questions/" + encode(id) + "/submit-review",
-                    Map.of("authorLogin", authorLogin), new TypeReference<>() { });
+        public QuestionView submitForReview(String id) {
+            return client.patch("/api/questions/" + encode(id) + "/submit-review", Map.of(),
+                    new TypeReference<>() { });
+        }
+
+        @Override
+        public QuestionView revise(String id, QuestionForm form) {
+            return client.post("/api/questions/" + encode(id) + "/revisions", form, new TypeReference<>() { });
+        }
+
+        @Override
+        public List<QuestionVersionView> versions(String id) {
+            return client.get("/api/questions/" + encode(id) + "/versions", new TypeReference<>() { });
         }
     }
 
@@ -136,6 +166,11 @@ public final class RestApis {
         @Override
         public List<EvaluationView> evaluations(String questionId) {
             return client.get("/api/reviews/evaluations?questionId=" + encode(questionId), new TypeReference<>() { });
+        }
+
+        @Override
+        public ReviewHistoryView history(String questionId) {
+            return client.get("/api/reviews/history/" + encode(questionId), new TypeReference<>() { });
         }
     }
 }

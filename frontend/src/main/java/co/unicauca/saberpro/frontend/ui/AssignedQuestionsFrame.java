@@ -26,6 +26,11 @@ import java.util.concurrent.ExecutionException;
  *
  * Patron Observer: la pantalla se suscribe a los cambios de preguntas de la
  * fachada y se recarga sola, por ejemplo despues de evaluar.
+ *
+ * HU06: una pregunta puede pasar por varias rondas de revision (una por
+ * version mejorada). La columna Ronda dice que version se le asigno al
+ * revisor; una asignacion de una ronda anterior queda cerrada y ya no se
+ * puede evaluar.
  */
 public class AssignedQuestionsFrame extends JFrame implements Observer {
 
@@ -153,6 +158,13 @@ public class AssignedQuestionsFrame extends JFrame implements Observer {
         if (!isAvailable(row)) {
             return;
         }
+        if (!row.assignment().active()) {
+            JOptionPane.showMessageDialog(this, "Esta asignacion es de la ronda " + row.assignment().round()
+                            + " (version " + row.assignment().questionVersion() + ") y ya esta cerrada. "
+                            + "Solo se evalua la ronda vigente.",
+                    "Evaluar pregunta", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
         if (!row.isPending()) {
             JOptionPane.showMessageDialog(this, "La pregunta esta en estado " + row.question().statusLabel()
                             + ". Solo se pueden evaluar preguntas Pendientes de revision.",
@@ -228,8 +240,15 @@ public class AssignedQuestionsFrame extends JFrame implements Observer {
     /** Una asignacion con los datos de su pregunta (null si el question-service no la devolvio). */
     record Row(AssignmentView assignment, QuestionView question) {
 
+        /** Se puede evaluar: la asignacion es de la ronda vigente y la pregunta esta Pendiente de revision. */
         boolean isPending() {
-            return question != null && question.status() == QuestionStatus.PENDIENTE_REVISION;
+            return assignment.active() && question != null && question.status() == QuestionStatus.PENDIENTE_REVISION;
+        }
+
+        /** HU06: ronda y version asignadas; "cerrada" si ya no se puede evaluar. */
+        String roundText() {
+            return "Ronda " + assignment.round() + " (v" + assignment.questionVersion() + ")"
+                    + (assignment.active() ? "" : " - cerrada");
         }
 
         String questionText() {
@@ -242,7 +261,8 @@ public class AssignedQuestionsFrame extends JFrame implements Observer {
 
         static final int COL_QUESTION = 0;
         static final int COL_STATUS = 1;
-        private static final String[] COLUMNS = {"Pregunta", "Estado", "Asignada por", "Fecha de asignacion"};
+        private static final String[] COLUMNS = {"Pregunta", "Estado", "Ronda", "Asignada por",
+            "Fecha de asignacion"};
 
         private List<Row> rows = List.of();
 
@@ -276,7 +296,8 @@ public class AssignedQuestionsFrame extends JFrame implements Observer {
             return switch (columnIndex) {
                 case COL_QUESTION -> row.questionText();
                 case COL_STATUS -> row;
-                case 2 -> row.assignment().assignedBy();
+                case 2 -> row.roundText();
+                case 3 -> row.assignment().assignedBy();
                 default -> Formats.dateTime(row.assignment().assignedAt());
             };
         }

@@ -4,6 +4,7 @@ import co.unicauca.saberpro.common.contract.EvaluationVerdict;
 import co.unicauca.saberpro.frontend.model.Models.AssignmentView;
 import co.unicauca.saberpro.frontend.model.Models.EvaluationView;
 import co.unicauca.saberpro.frontend.model.Models.PendingQuestionView;
+import co.unicauca.saberpro.frontend.model.Models.ReviewHistoryView;
 
 import java.util.List;
 
@@ -19,4 +20,7 @@ public interface ReviewApi {
     EvaluationView evaluate(String questionId, String reviewerLogin, EvaluationVerdict verdict, String observations);
 
     List<EvaluationView> evaluations(String questionId);
+
+    /** HU06: historial de revisiones de una pregunta (rondas, revisores, veredictos y observaciones). */
+    ReviewHistoryView history(String questionId);
 }

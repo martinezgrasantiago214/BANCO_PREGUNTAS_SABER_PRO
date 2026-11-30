@@ -11,7 +11,9 @@ import co.unicauca.saberpro.frontend.model.Models.EvaluationView;
 import co.unicauca.saberpro.frontend.model.Models.PageView;
 import co.unicauca.saberpro.frontend.model.Models.PendingQuestionView;
 import co.unicauca.saberpro.frontend.model.Models.QuestionForm;
+import co.unicauca.saberpro.frontend.model.Models.QuestionVersionView;
 import co.unicauca.saberpro.frontend.model.Models.QuestionView;
+import co.unicauca.saberpro.frontend.model.Models.ReviewHistoryView;
 import co.unicauca.saberpro.frontend.model.Models.UserView;
 import co.unicauca.saberpro.frontend.observer.Subject;
 
@@ -50,8 +52,10 @@ public class BancoPreguntasFacade {
         return currentUser;
     }
 
+    /** Cierra la sesion: olvida el usuario y los tokens de Keycloak. */
     public void logout() {
         currentUser = null;
+        users.logout();
     }
 
     public UserView getCurrentUser() {
@@ -94,9 +98,31 @@ public class BancoPreguntasFacade {
 
     /** HU02: Borrador -> Pendiente de revision. */
     public QuestionView submitForReview(String questionId) {
-        QuestionView updated = questions.submitForReview(questionId, requireUser().login());
+        requireUser();
+        QuestionView updated = questions.submitForReview(questionId);
         questionChanges.notificarObservers();
         return updated;
+    }
+
+    /**
+     * HU06: saca la version mejorada de una pregunta Rechazada del usuario
+     * autenticado. Queda en Borrador con la version siguiente.
+     */
+    public QuestionView reviseQuestion(String questionId, QuestionForm form) {
+        QuestionView revised = questions.revise(questionId, form.withAuthor(requireUser().login()));
+        questionChanges.notificarObservers();
+        return revised;
+    }
+
+    /** HU06: versiones de una pregunta, de la primera a la actual. */
+    public List<QuestionVersionView> listQuestionVersions(String questionId) {
+        return questions.versions(questionId);
+    }
+
+    /** HU06: historial de revisiones de una pregunta (rondas, revisores, veredictos y observaciones). */
+    public ReviewHistoryView reviewHistory(String questionId) {
+        requireUser();
+        return reviews.history(questionId);
     }
 
     // ---- Revision por pares (administrador y revisor) ----

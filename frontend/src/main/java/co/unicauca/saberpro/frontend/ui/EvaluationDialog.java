@@ -55,7 +55,9 @@ public class EvaluationDialog extends JDialog {
         form.setBorder(new EmptyBorder(12, 16, 12, 16));
         UiTheme.applyBackground(form);
 
-        form.add(QuestionDetailDialog.labeled("Pregunta",
+        // HU06: el revisor evalua una version concreta; si es una version mejorada lo ve aqui.
+        form.add(QuestionDetailDialog.labeled(question.version() > 1
+                        ? "Pregunta (version mejorada " + question.version() + ")" : "Pregunta",
                 QuestionDetailDialog.readOnly(question.directQuestion())));
         form.add(Box.createVerticalStrut(8));
 

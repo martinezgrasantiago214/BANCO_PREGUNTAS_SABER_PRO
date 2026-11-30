@@ -35,15 +35,25 @@ import java.util.Map;
  * preguntas que he creado para poder mas adelante verlas y editarlas"): se
  * abre precargado con una pregunta existente en estado Borrador y, al
  * guardar, los cambios pasan por la misma validacion estructural.
+ *
+ * HU06: tambien en modo VERSION MEJORADA: se abre precargado con una pregunta
+ * Rechazada y muestra arriba las observaciones del revisor. Al guardar se
+ * crea la version siguiente, que queda en Borrador.
  */
 public class CreateQuestionFrame extends JFrame {
 
     /** Tipo de pregunta de HU01 (fabrica MultipleChoiceQuestionFactory del question-service). */
     private static final String MULTIPLE_CHOICE = "MULTIPLE_CHOICE";
 
+    /** Para que se abre el formulario. */
+    private enum Mode { CREATE, EDIT, REVISE }
+
     private final AppContext context;
-    /** Pregunta que se esta editando, o null si se esta creando una nueva. */
+    private final Mode mode;
+    /** Pregunta que se esta editando o mejorando, o null si se esta creando una nueva. */
     private final QuestionView editing;
+    /** HU06: observaciones del revisor que motivan la version mejorada (solo en modo REVISE). */
+    private final String reviewerObservations;
 
     private final JTextArea txtContext = new JTextArea(4, 30);
     private final JTextArea txtDirectQuestion = new JTextArea(2, 30);
@@ -65,13 +75,36 @@ public class CreateQuestionFrame extends JFrame {
 
     /** Modo edicion (HU03) si {@code editing} no es null. */
     public CreateQuestionFrame(AppContext context, QuestionView editing) {
-        super(editing == null ? "Crear pregunta" : "Editar pregunta");
+        this(context, editing == null ? Mode.CREATE : Mode.EDIT, editing, null);
+    }
+
+    /**
+     * HU06: formulario de la version mejorada de una pregunta Rechazada,
+     * precargado con su contenido y con las observaciones del revisor a la vista.
+     */
+    public static CreateQuestionFrame forRevision(AppContext context, QuestionView rejected,
+                                                  String reviewerObservations) {
+        return new CreateQuestionFrame(context, Mode.REVISE, rejected, reviewerObservations);
+    }
+
+    private CreateQuestionFrame(AppContext context, Mode mode, QuestionView base, String reviewerObservations) {
+        super(title(mode, base));
         this.context = context;
-        this.editing = editing;
+        this.mode = mode;
+        this.editing = base;
+        this.reviewerObservations = reviewerObservations;
         buildUi();
-        if (editing != null) {
-            fillForm(editing);
+        if (base != null) {
+            fillForm(base);
         }
+    }
+
+    private static String title(Mode mode, QuestionView base) {
+        return switch (mode) {
+            case CREATE -> "Crear pregunta";
+            case EDIT -> "Editar pregunta";
+            case REVISE -> "Crear version mejorada (version " + (base.version() + 1) + ")";
+        };
     }
 
     /** Precarga el formulario con los datos de la pregunta a editar. */
@@ -102,12 +135,16 @@ public class CreateQuestionFrame extends JFrame {
 
         JPanel root = new JPanel(new BorderLayout());
         UiTheme.applyBackground(root);
-        root.add(UiTheme.header(editing == null ? "Crear pregunta" : "Editar pregunta"), BorderLayout.NORTH);
+        root.add(UiTheme.header(getTitle()), BorderLayout.NORTH);
 
         JPanel form = new JPanel();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.setBorder(new EmptyBorder(12, 16, 12, 16));
         UiTheme.applyBackground(form);
+
+        if (mode == Mode.REVISE) {
+            addSection(form, observationsSection());
+        }
 
         JLabel requiredHint = new JLabel("Los campos marcados con * son obligatorios.");
         requiredHint.setForeground(UiTheme.TEXT);
@@ -163,6 +200,20 @@ public class CreateQuestionFrame extends JFrame {
         setContentPane(root);
     }
 
+    /** HU06: observaciones del revisor (solo lectura) que el autor debe atender en la version mejorada. */
+    private JPanel observationsSection() {
+        JPanel panel = section("Observaciones del revisor (version " + editing.version() + ")");
+        JTextArea observations = new JTextArea(reviewerObservations == null || reviewerObservations.isBlank()
+                ? "(el revisor no dejo observaciones)" : reviewerObservations, 3, 30);
+        observations.setEditable(false);
+        observations.setLineWrap(true);
+        observations.setWrapStyleWord(true);
+        observations.setBackground(new Color(0xFFF3E0));
+        panel.add(labeled("Corrija la pregunta teniendo en cuenta estas observaciones:", new JScrollPane(observations),
+                "La version mejorada queda en Borrador; despues la envia otra vez a revision."));
+        return panel;
+    }
+
     /** Barra inferior fija (fuera del scroll) para que Guardar siempre este a la vista. */
     private JPanel buildButtonBar() {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 10));
@@ -173,13 +224,17 @@ public class CreateQuestionFrame extends JFrame {
         btnCancel.addActionListener(e -> dispose());
         bar.add(btnCancel);
 
-        if (editing == null) {
+        if (mode == Mode.CREATE) {
             JButton btnClear = UiTheme.secondaryButton("Limpiar");
             btnClear.addActionListener(e -> clearForm());
             bar.add(btnClear);
         }
 
-        JButton btnSave = UiTheme.primaryButton(editing == null ? "Guardar pregunta" : "Guardar cambios");
+        JButton btnSave = UiTheme.primaryButton(switch (mode) {
+            case CREATE -> "Guardar pregunta";
+            case EDIT -> "Guardar cambios";
+            case REVISE -> "Crear version mejorada";
+        });
         btnSave.addActionListener(e -> onSave());
         bar.add(btnSave);
         return bar;
@@ -252,7 +307,7 @@ public class CreateQuestionFrame extends JFrame {
 
         // El autor lo completa la fachada con el usuario autenticado.
         QuestionForm form = new QuestionForm(
-                editing == null ? MULTIPLE_CHOICE : editing.type(),
+                mode == Mode.CREATE ? MULTIPLE_CHOICE : editing.type(),
                 txtContext.getText().trim(),
                 txtDirectQuestion.getText().trim(),
                 distractors,
@@ -266,21 +321,29 @@ public class CreateQuestionFrame extends JFrame {
                 null
         );
 
+        String message;
         try {
-            if (editing == null) {
-                context.getFacade().createQuestion(form);
-            } else {
-                context.getFacade().updateQuestion(editing.id(), form);
+            switch (mode) {
+                case CREATE -> {
+                    context.getFacade().createQuestion(form);
+                    message = "Pregunta creada correctamente en estado Borrador.";
+                }
+                case EDIT -> {
+                    context.getFacade().updateQuestion(editing.id(), form);
+                    message = "Cambios guardados correctamente.";
+                }
+                default -> {
+                    QuestionView revised = context.getFacade().reviseQuestion(editing.id(), form);
+                    message = "Se creo la version " + revised.version() + " de la pregunta en estado "
+                            + revised.statusLabel() + ".\nCuando este lista, enviela otra vez a revision "
+                            + "desde \"Mis preguntas\".";
+                }
             }
         } catch (ApiException ex) {
             Dialogs.showApiError(this, ex, "No fue posible guardar la pregunta");
             return;
         }
-        JOptionPane.showMessageDialog(this,
-                editing == null
-                        ? "Pregunta creada correctamente en estado Borrador."
-                        : "Cambios guardados correctamente.",
-                "Exito", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, "Exito", JOptionPane.INFORMATION_MESSAGE);
         dispose();
     }
 

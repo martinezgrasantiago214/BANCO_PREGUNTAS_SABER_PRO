@@ -260,7 +260,9 @@ public class AssignReviewersFrame extends JFrame implements Observer {
     private static final class PendingTableModel extends AbstractTableModel {
 
         static final int COL_QUESTION = 0;
-        private static final String[] COLUMNS = {"Pregunta", "Autor", "Enviada a revision", "Revisores asignados"};
+        /** HU06: la columna Ronda distingue una version mejorada (ronda 2 o mas) de una pregunta nueva. */
+        private static final String[] COLUMNS = {"Pregunta", "Autor", "Ronda", "Enviada a revision",
+            "Revisores asignados"};
 
         private List<PendingQuestionView> rows = List.of();
 
@@ -294,7 +296,8 @@ public class AssignReviewersFrame extends JFrame implements Observer {
             return switch (columnIndex) {
                 case COL_QUESTION -> row.directQuestion() != null ? row.directQuestion() : row.questionId();
                 case 1 -> row.authorLogin();
-                case 2 -> Formats.dateTime(row.submittedAt());
+                case 2 -> "Ronda " + row.round() + " (v" + row.questionVersion() + ")";
+                case 3 -> Formats.dateTime(row.submittedAt());
                 default -> row.assignedReviewers().isEmpty() ? "(ninguno)"
                         : String.join(", ", row.assignedReviewers());
             };

@@ -13,6 +13,11 @@ public final class QuestionDetailFormatter {
     public static String format(QuestionView q) {
         StringBuilder sb = new StringBuilder();
         sb.append("Estado: ").append(q.statusLabel()).append('\n');
+        sb.append("Version: ").append(q.version());
+        if (q.revisedAt() != null) {
+            sb.append(" (version mejorada del ").append(Formats.localDateTime(q.revisedAt())).append(')');
+        }
+        sb.append('\n');
         sb.append("Tipo: ").append(q.type()).append('\n');
         sb.append("Creada: ").append(q.createdAt()).append("\n\n");
         sb.append("CONTEXTO\n").append(nullToEmpty(q.context())).append("\n\n");
