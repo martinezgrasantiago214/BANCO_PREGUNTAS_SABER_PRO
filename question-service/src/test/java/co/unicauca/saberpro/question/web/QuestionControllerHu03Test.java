@@ -1,7 +1,9 @@
 package co.unicauca.saberpro.question.web;
 
 import co.unicauca.saberpro.common.contract.QuestionStatus;
+import co.unicauca.saberpro.common.contract.Role;
 import co.unicauca.saberpro.common.events.DomainEventBus;
+import co.unicauca.saberpro.common.security.AuthenticatedUser;
 import co.unicauca.saberpro.common.web.GlobalApiExceptionHandler;
 import co.unicauca.saberpro.question.TestData;
 import co.unicauca.saberpro.question.access.SQLiteQuestionRepository;
@@ -34,14 +36,21 @@ class QuestionControllerHu03Test {
 
     private SQLiteQuestionRepository repository;
     private MockMvc mvc;
+    /** Usuario del token (en ejecucion lo da Keycloak). */
+    private AuthenticatedUser user;
 
     @BeforeEach
     void setUp() {
         repository = new SQLiteQuestionRepository("jdbc:sqlite:" + tempDir.resolve("api.db"));
         QuestionApplicationService service = new QuestionApplicationService(repository,
                 new QuestionFactoryRegistry(), new DomainEventBus());
-        mvc = MockMvcBuilders.standaloneSetup(new QuestionController(service))
+        mvc = MockMvcBuilders.standaloneSetup(new QuestionController(service, () -> user))
                 .setControllerAdvice(new GlobalApiExceptionHandler()).build();
+        as("autor1");
+    }
+
+    private void as(String author) {
+        user = AuthenticatedUser.of(author, Role.AUTOR_PREGUNTAS);
     }
 
     @AfterEach
@@ -95,8 +104,27 @@ class QuestionControllerHu03Test {
     @Test
     void editarUnaPreguntaAjenaResponde403() throws Exception {
         Question q = saved("autor1", QuestionStatus.BORRADOR);
+        as("autor2");
 
         mvc.perform(put("/api/questions/" + q.getId()).contentType(MediaType.APPLICATION_JSON).content(edicion("autor2")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elAutorDelCuerpoNoSirveParaEditarUnaPreguntaAjena() throws Exception {
+        Question q = saved("autor1", QuestionStatus.BORRADOR);
+        as("autor2");
+
+        mvc.perform(put("/api/questions/" + q.getId()).contentType(MediaType.APPLICATION_JSON).content(edicion("autor1")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unUsuarioSinRolDeAutorNoEdita() throws Exception {
+        Question q = saved("autor1", QuestionStatus.BORRADOR);
+        user = AuthenticatedUser.of("autor1", Role.REVISOR);
+
+        mvc.perform(put("/api/questions/" + q.getId()).contentType(MediaType.APPLICATION_JSON).content(edicion("autor1")))
                 .andExpect(status().isForbidden());
     }
 
