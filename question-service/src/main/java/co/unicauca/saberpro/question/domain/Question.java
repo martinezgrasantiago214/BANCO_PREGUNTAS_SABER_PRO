@@ -22,6 +22,12 @@ import java.util.UUID;
  * Patron State (GoF, comportamiento): el ciclo de vida (Borrador ->
  * Pendiente de revision -> Aprobada/Rechazada, o Eliminada) lo decide el
  * objeto {@link QuestionState} actual; la pregunta solo delega en el.
+ *
+ * HU06: una pregunta tiene un numero de version que empieza en 1. De una
+ * pregunta Rechazada el autor saca una version mejorada con
+ * {@link #revise(QuestionRequest, LocalDateTime)}: conserva el id, el tipo,
+ * el autor y la fecha de creacion, sube la version en 1 y vuelve a Borrador.
+ * La version anterior se archiva como {@link QuestionVersion}.
  */
 public class Question {
 
@@ -39,6 +45,8 @@ public class Question {
     private final DifficultyLevel difficultyLevel;
     private final String authorLogin;
     private final LocalDateTime createdAt;
+    private final int version;
+    private final LocalDateTime revisedAt;
     private QuestionState state;
 
     private Question(Builder builder) {
@@ -56,6 +64,8 @@ public class Question {
         this.difficultyLevel = builder.difficultyLevel;
         this.authorLogin = builder.authorLogin;
         this.createdAt = builder.createdAt != null ? builder.createdAt : LocalDateTime.now();
+        this.version = builder.version;
+        this.revisedAt = builder.revisedAt;
         this.state = QuestionStates.from(builder.status);
     }
 
@@ -90,6 +100,46 @@ public class Question {
         return state.isEditable();
     }
 
+    /** HU06: solo de una pregunta Rechazada se puede sacar una version mejorada. */
+    public boolean isRevisable() {
+        return state.isRevisable();
+    }
+
+    /**
+     * HU06: saca una version mejorada de esta pregunta con el contenido
+     * corregido por el autor. El estado decide si se puede (solo desde
+     * Rechazada; si no, lanza InvalidStateTransitionException) y en que estado
+     * nace la nueva version (Borrador).
+     *
+     * La nueva version conserva el id, el tipo, el autor y la fecha de
+     * creacion de la pregunta, aunque la solicitud traiga otros: una version
+     * mejorada es la misma pregunta. Esta pregunta no cambia; quien llama
+     * archiva su version actual con {@link QuestionVersion#of}.
+     *
+     * @param improved   contenido corregido (ya validado por la fabrica del tipo).
+     * @param revisedAt  fecha de la nueva version.
+     * @return la version mejorada, con version + 1.
+     */
+    public Question revise(QuestionRequest improved, LocalDateTime revisedAt) {
+        Objects.requireNonNull(improved, "improved");
+        QuestionState next = state.startRevision();
+        return builder()
+                .id(id)
+                .type(type)
+                .fromRequest(improved)
+                .authorLogin(authorLogin)
+                .createdAt(createdAt)
+                .version(version + 1)
+                .revisedAt(Objects.requireNonNull(revisedAt, "revisedAt"))
+                .status(next.status())
+                .build();
+    }
+
+    /** HU06: igual que {@link #revise(QuestionRequest, LocalDateTime)}, con la fecha actual. */
+    public Question revise(QuestionRequest improved) {
+        return revise(improved, LocalDateTime.now());
+    }
+
     public QuestionStatus getStatus() {
         return state.status();
     }
@@ -114,10 +164,14 @@ public class Question {
     public DifficultyLevel getDifficultyLevel() { return difficultyLevel; }
     public String getAuthorLogin() { return authorLogin; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    /** HU06: numero de version, empieza en 1. */
+    public int getVersion() { return version; }
+    /** HU06: fecha en que se saco esta version mejorada; null en la version 1. */
+    public LocalDateTime getRevisedAt() { return revisedAt; }
 
     @Override
     public String toString() {
-        return "[" + getStatus().getLabel() + "] " + directQuestion + " (id=" + id + ")";
+        return "[" + getStatus().getLabel() + "] " + directQuestion + " (id=" + id + ", v" + version + ")";
     }
 
     /**
@@ -140,6 +194,8 @@ public class Question {
         private DifficultyLevel difficultyLevel;
         private String authorLogin;
         private LocalDateTime createdAt;
+        private int version = 1;
+        private LocalDateTime revisedAt;
         private QuestionStatus status = QuestionStatus.BORRADOR;
 
         private Builder() {
@@ -164,6 +220,16 @@ public class Question {
         public Builder difficultyLevel(DifficultyLevel level) { this.difficultyLevel = level; return this; }
         public Builder authorLogin(String authorLogin) { this.authorLogin = authorLogin; return this; }
         public Builder createdAt(LocalDateTime createdAt) { this.createdAt = createdAt; return this; }
+        public Builder revisedAt(LocalDateTime revisedAt) { this.revisedAt = revisedAt; return this; }
+
+        /** HU06: usado al reconstruir una pregunta guardada; por defecto es la version 1. */
+        public Builder version(int version) {
+            if (version < 1) {
+                throw new IllegalArgumentException("La version de una pregunta empieza en 1.");
+            }
+            this.version = version;
+            return this;
+        }
 
         /** Usado al reconstruir una pregunta guardada; por defecto el estado es Borrador. */
         public Builder status(QuestionStatus status) {

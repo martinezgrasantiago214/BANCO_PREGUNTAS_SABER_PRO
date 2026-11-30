@@ -31,6 +31,16 @@ abstract class AbstractQuestionState implements QuestionState {
         throw denied("eliminar");
     }
 
+    @Override
+    public boolean isRevisable() {
+        return false;
+    }
+
+    @Override
+    public QuestionState startRevision() {
+        throw denied("crear una version mejorada de");
+    }
+
     private InvalidStateTransitionException denied(String action) {
         return new InvalidStateTransitionException(status(), action);
     }
