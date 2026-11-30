@@ -1,6 +1,8 @@
 package co.unicauca.saberpro.question.web;
 
+import co.unicauca.saberpro.common.contract.Role;
 import co.unicauca.saberpro.common.events.DomainEvent;
+import co.unicauca.saberpro.common.security.AuthenticatedUser;
 import co.unicauca.saberpro.common.events.DomainEventBus;
 import co.unicauca.saberpro.common.web.GlobalApiExceptionHandler;
 import co.unicauca.saberpro.question.access.SQLiteQuestionRepository;
@@ -46,6 +48,8 @@ class QuestionControllerHu01Test {
     private SQLiteQuestionRepository repository;
     private MockMvc mvc;
     private final List<DomainEvent> published = new ArrayList<>();
+    /** Usuario del token (en ejecucion lo da Keycloak). */
+    private AuthenticatedUser user = AuthenticatedUser.of("autor1", Role.AUTOR_PREGUNTAS);
 
     @BeforeEach
     void setUp() {
@@ -53,7 +57,7 @@ class QuestionControllerHu01Test {
         DomainEventBus bus = new DomainEventBus();
         bus.subscribe(published::add);
         mvc = MockMvcBuilders.standaloneSetup(new QuestionController(
-                        new QuestionApplicationService(repository, new QuestionFactoryRegistry(), bus)))
+                        new QuestionApplicationService(repository, new QuestionFactoryRegistry(), bus), () -> user))
                 .setControllerAdvice(new GlobalApiExceptionHandler()).build();
     }
 
@@ -103,5 +107,27 @@ class QuestionControllerHu01Test {
 
         mvc.perform(get("/api/questions?author=autor1")).andExpect(jsonPath("$.totalItems").value(0));
         assertEquals(0, published.size());
+    }
+
+    // ---- RNF1 (#59): el autor sale del token ----
+
+    @Test
+    void elAutorSeTomaDelTokenYNoDelCuerpo() throws Exception {
+        user = AuthenticatedUser.of("autor7", Role.AUTOR_PREGUNTAS);
+
+        mvc.perform(post("/api/questions").contentType(MediaType.APPLICATION_JSON).content(PETICION_08))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.authorLogin").value("autor7"));
+    }
+
+    @Test
+    void unAutorSoloListaSusPreguntasAunquePidaLasDeOtro() throws Exception {
+        mvc.perform(post("/api/questions").contentType(MediaType.APPLICATION_JSON).content(PETICION_08));
+        user = AuthenticatedUser.of("autor2", Role.AUTOR_PREGUNTAS);
+
+        mvc.perform(get("/api/questions?author=autor1")).andExpect(jsonPath("$.totalItems").value(0));
+
+        user = AuthenticatedUser.of("admin", Role.ADMINISTRADOR);
+        mvc.perform(get("/api/questions?author=autor1")).andExpect(jsonPath("$.totalItems").value(1));
     }
 }

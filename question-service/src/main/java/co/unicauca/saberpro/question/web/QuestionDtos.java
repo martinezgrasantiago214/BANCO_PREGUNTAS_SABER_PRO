@@ -18,21 +18,23 @@ public final class QuestionDtos {
     private QuestionDtos() {
     }
 
-    /** Cuerpo de POST/PUT /api/questions. Si no se indica "type", se asume MULTIPLE_CHOICE. */
+    /**
+     * Cuerpo de POST/PUT /api/questions y de POST /api/questions/{id}/revisions.
+     * Si no se indica "type", se asume MULTIPLE_CHOICE. Desde el tercer corte
+     * "authorLogin" se ignora: el autor sale del token (se conserva para no
+     * romper a los clientes del segundo corte).
+     */
     public record QuestionInput(String type, String context, String directQuestion, List<String> distractors,
                                 String correctAnswer, String justification, String bibliography,
                                 String competence, String topic, String subtopic,
                                 DifficultyLevel difficultyLevel, String authorLogin) {
 
-        public QuestionRequest toRequest() {
+        /** Solicitud a nombre del autor autenticado. */
+        public QuestionRequest toRequest(String authenticatedAuthor) {
             return new QuestionRequest(type != null && !type.isBlank() ? type : MultipleChoiceQuestionFactory.TYPE,
                     context, directQuestion, distractors, correctAnswer, justification, bibliography,
-                    competence, topic, subtopic, difficultyLevel, authorLogin);
+                    competence, topic, subtopic, difficultyLevel, authenticatedAuthor);
         }
-    }
-
-    /** Cuerpo de PATCH /api/questions/{id}/submit-review. */
-    public record SubmitReviewInput(String authorLogin) {
     }
 
     /**

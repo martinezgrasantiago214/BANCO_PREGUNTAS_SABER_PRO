@@ -9,9 +9,18 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+  # Tercer corte: el servicio es un "resource server" OAuth2. Valida la firma del
+  # token con las llaves publicas del realm (JWKS), el emisor y la audiencia.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/saberpro}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/saberpro/protocol/openid-connect/certs}
+          audiences: saberpro-api
 
 saberpro:
-  # Base de datos propia del servicio (SQLite).
+  # Base de datos propia del servicio (SQLite). En Docker es /data, el volumen question-data.
   data-dir: ${SABERPRO_DATA_DIR:${user.home}/BancoPreguntasSaberPro}
 
 springdoc:

@@ -1,7 +1,9 @@
 package co.unicauca.saberpro.question.web;
 
 import co.unicauca.saberpro.common.contract.QuestionStatus;
+import co.unicauca.saberpro.common.contract.Role;
 import co.unicauca.saberpro.common.events.DomainEventBus;
+import co.unicauca.saberpro.common.security.AuthenticatedUser;
 import co.unicauca.saberpro.common.web.GlobalApiExceptionHandler;
 import co.unicauca.saberpro.question.TestData;
 import co.unicauca.saberpro.question.access.SQLiteQuestionRepository;
@@ -32,13 +34,17 @@ class QuestionControllerHu02Test {
 
     private SQLiteQuestionRepository repository;
     private MockMvc mvc;
+    /** Usuario del token (en ejecucion lo da Keycloak). */
+    private AuthenticatedUser user;
 
     @BeforeEach
     void setUp() {
         repository = new SQLiteQuestionRepository("jdbc:sqlite:" + tempDir.resolve("api02.db"));
         mvc = MockMvcBuilders.standaloneSetup(new QuestionController(
-                        new QuestionApplicationService(repository, new QuestionFactoryRegistry(), new DomainEventBus())))
+                        new QuestionApplicationService(repository, new QuestionFactoryRegistry(), new DomainEventBus()),
+                        () -> user))
                 .setControllerAdvice(new GlobalApiExceptionHandler()).build();
+        user = AuthenticatedUser.of("autor1", Role.AUTOR_PREGUNTAS);
     }
 
     @AfterEach
@@ -53,9 +59,10 @@ class QuestionControllerHu02Test {
         return q;
     }
 
+    /** El autor autenticado (token) envia la pregunta; ya no viaja en el cuerpo. */
     private org.springframework.test.web.servlet.ResultActions enviar(String id, String author) throws Exception {
-        return mvc.perform(patch("/api/questions/" + id + "/submit-review")
-                .contentType(MediaType.APPLICATION_JSON).content("{\"authorLogin\":\"" + author + "\"}"));
+        user = AuthenticatedUser.of(author, Role.AUTOR_PREGUNTAS);
+        return mvc.perform(patch("/api/questions/" + id + "/submit-review"));
     }
 
     @Test
@@ -81,6 +88,7 @@ class QuestionControllerHu02Test {
             + "\"authorLogin\":\"%s\"}";
 
     private org.springframework.test.web.servlet.ResultActions revisar(String id, String author) throws Exception {
+        user = AuthenticatedUser.of(author, Role.AUTOR_PREGUNTAS);
         return mvc.perform(post("/api/questions/" + id + "/revisions")
                 .contentType(MediaType.APPLICATION_JSON).content(VERSION_MEJORADA.formatted(author)));
     }
