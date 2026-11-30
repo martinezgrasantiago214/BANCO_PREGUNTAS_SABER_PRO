@@ -12,8 +12,12 @@ import java.util.Optional;
 
 /**
  * Implementacion de {@link UserDirectory} que consulta el API REST del
- * user-service (GET /api/users y /api/users/{login}); el notification-service
- * nunca lee la base de datos de usuarios.
+ * user-service (GET /api/users/{login} y /api/users?role=ADMINISTRADOR); el
+ * notification-service nunca lee los usuarios directamente.
+ *
+ * Tercer corte: el user-service exige un token. El RestClient que recibe ya
+ * trae el interceptor que agrega el token de servicio de Keycloak (client
+ * credentials); ver NotificationServiceConfig.
  */
 public class UserServiceRestClient implements UserDirectory {
 
@@ -21,12 +25,15 @@ public class UserServiceRestClient implements UserDirectory {
 
     private final RestClient restClient;
 
-    public UserServiceRestClient(String userServiceUrl) {
-        this.restClient = RestClient.builder().baseUrl(userServiceUrl).build();
+    public UserServiceRestClient(RestClient restClient) {
+        this.restClient = restClient;
     }
 
     @Override
     public Optional<Recipient> findByLogin(String login) {
+        if (login == null || login.isBlank()) {
+            return Optional.empty();
+        }
         try {
             return Optional.ofNullable(restClient.get().uri("/api/users/{login}", login)
                     .retrieve().body(Recipient.class));
@@ -39,10 +46,10 @@ public class UserServiceRestClient implements UserDirectory {
     @Override
     public List<Recipient> findAdministrators() {
         try {
-            List<Recipient> users = restClient.get().uri("/api/users").retrieve()
+            List<Recipient> admins = restClient.get().uri("/api/users?role=ADMINISTRADOR").retrieve()
                     .body(new ParameterizedTypeReference<List<Recipient>>() { });
-            return users == null ? List.of()
-                    : users.stream().filter(u -> "ADMINISTRADOR".equals(u.role())).toList();
+            return admins == null ? List.of()
+                    : admins.stream().filter(u -> "ADMINISTRADOR".equals(u.role())).toList();
         } catch (RestClientException ex) {
             LOGGER.warn("No fue posible consultar los administradores en el user-service: {}", ex.getMessage());
             return List.of();

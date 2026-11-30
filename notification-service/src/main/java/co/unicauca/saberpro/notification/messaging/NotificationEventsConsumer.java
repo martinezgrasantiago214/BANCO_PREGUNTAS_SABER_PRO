@@ -1,6 +1,7 @@
 package co.unicauca.saberpro.notification.messaging;
 
 import co.unicauca.saberpro.common.events.QuestionEvaluatedEvent;
+import co.unicauca.saberpro.common.events.QuestionResubmittedForReviewEvent;
 import co.unicauca.saberpro.common.events.ReviewersAssignedEvent;
 import co.unicauca.saberpro.common.web.PendingIssueException;
 import co.unicauca.saberpro.notification.application.NotificationService;
@@ -24,6 +25,12 @@ public class NotificationEventsConsumer {
     @RabbitListener(queues = NotificationMessagingConfig.REVIEWERS_ASSIGNED_QUEUE)
     public void onReviewersAssigned(ReviewersAssignedEvent event) {
         service.onReviewersAssigned(event);
+    }
+
+    /** HU06: avisa a los implicados que una version mejorada llego a revision. */
+    @RabbitListener(queues = NotificationMessagingConfig.QUESTION_RESUBMITTED_QUEUE)
+    public void onQuestionResubmitted(QuestionResubmittedForReviewEvent event) {
+        service.onQuestionResubmitted(event);
     }
 
     @RabbitListener(queues = NotificationMessagingConfig.QUESTION_EVALUATED_QUEUE)

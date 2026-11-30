@@ -18,6 +18,19 @@ public class NotificationMessagingConfig {
 
     public static final String REVIEWERS_ASSIGNED_QUEUE = "notification-service.reviewers-assigned";
     public static final String QUESTION_EVALUATED_QUEUE = "notification-service.question-evaluated";
+    /** HU06: una version mejorada llego a revision. */
+    public static final String QUESTION_RESUBMITTED_QUEUE = "notification-service.question-resubmitted";
+
+    @Bean
+    public Queue questionResubmittedQueue() {
+        return new Queue(QUESTION_RESUBMITTED_QUEUE, true);
+    }
+
+    @Bean
+    public Binding questionResubmittedBinding(Queue questionResubmittedQueue, TopicExchange eventsExchange) {
+        return BindingBuilder.bind(questionResubmittedQueue).to(eventsExchange)
+                .with(EventTopics.QUESTION_RESUBMITTED);
+    }
 
     @Bean
     public Queue reviewersAssignedQueue() {
