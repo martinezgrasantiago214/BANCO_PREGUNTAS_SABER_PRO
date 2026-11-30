@@ -122,4 +122,34 @@ class QuestionApplicationServiceTest {
         assertThrows(BusinessException.class, () -> service.applyEvaluation(null));
     }
 
+    // ---- HU06: veredictos de versiones anteriores ----
+
+    @Test
+    void unVeredictoAtrasadoDeUnaVersionAnteriorSeIgnora() {
+        Question v2 = Question.builder().type("MULTIPLE_CHOICE").fromRequest(TestData.validRequest("x"))
+                .version(2).status(QuestionStatus.PENDIENTE_REVISION).build();
+        repository.save(v2);
+        QuestionEvaluatedEvent ofVersion1 = new QuestionEvaluatedEvent(v2.getId(), 1, "autor1", "¿P?", "rev1",
+                EvaluationVerdict.APROBADA, "Bien", Instant.now());
+
+        Question result = service.applyEvaluation(ofVersion1);
+
+        assertEquals(QuestionStatus.PENDIENTE_REVISION, result.getStatus());
+        assertEquals(QuestionStatus.PENDIENTE_REVISION, repository.findById(v2.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void elVeredictoDeLaVersionActualSeAplicaYConservaLaVersion() {
+        Question v2 = Question.builder().type("MULTIPLE_CHOICE").fromRequest(TestData.validRequest("x"))
+                .version(2).status(QuestionStatus.PENDIENTE_REVISION).build();
+        repository.save(v2);
+
+        service.applyEvaluation(new QuestionEvaluatedEvent(v2.getId(), 2, "autor1", "¿P?", "rev1",
+                EvaluationVerdict.RECHAZADA, "Falta precision", Instant.now()));
+
+        Question saved = repository.findById(v2.getId()).orElseThrow();
+        assertEquals(QuestionStatus.RECHAZADA, saved.getStatus());
+        assertEquals(2, saved.getVersion());
+        assertTrue(saved.isRevisable());
+    }
 }

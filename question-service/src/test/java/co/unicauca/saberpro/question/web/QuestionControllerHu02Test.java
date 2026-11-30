@@ -18,7 +18,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Path;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,6 +68,68 @@ class QuestionControllerHu02Test {
                 .andExpect(jsonPath("$.statusLabel").value("Pendiente de revision"))
                 .andExpect(jsonPath("$.statusColor").value("#90CAF9"))
                 .andExpect(jsonPath("$.editable").value(false));
+    }
+
+    // ---- HU06: version mejorada y versiones ----
+
+    private static final String VERSION_MEJORADA = "{\"context\":\"Contexto corregido.\","
+            + "\"directQuestion\":\"¿Que patron permite agregar plugins sin modificar el nucleo?\","
+            + "\"distractors\":[\"Microkernel\",\"Cliente-Servidor\",\"Pipeline\",\"Broker\"],"
+            + "\"correctAnswer\":\"Microkernel\",\"justification\":\"El Microkernel separa el nucleo.\","
+            + "\"bibliography\":\"Richards, 2015.\",\"competence\":\"Arquitectura de software\","
+            + "\"topic\":\"Patrones\",\"subtopic\":\"Microkernel\",\"difficultyLevel\":\"ALTO\","
+            + "\"authorLogin\":\"%s\"}";
+
+    private org.springframework.test.web.servlet.ResultActions revisar(String id, String author) throws Exception {
+        return mvc.perform(post("/api/questions/" + id + "/revisions")
+                .contentType(MediaType.APPLICATION_JSON).content(VERSION_MEJORADA.formatted(author)));
+    }
+
+    @Test
+    void unaPreguntaRechazadaEsRevisableYSuVersionMejoradaResponde201EnBorrador() throws Exception {
+        Question q = guardadaEn(QuestionStatus.RECHAZADA);
+        mvc.perform(get("/api/questions/" + q.getId()))
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.revisable").value(true));
+
+        revisar(q.getId(), "autor1")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(q.getId()))
+                .andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.status").value("BORRADOR"))
+                .andExpect(jsonPath("$.editable").value(true))
+                .andExpect(jsonPath("$.revisable").value(false))
+                .andExpect(jsonPath("$.revisedAt").isNotEmpty())
+                .andExpect(jsonPath("$.context").value("Contexto corregido."));
+    }
+
+    @Test
+    void lasVersionesSeListanDeLaPrimeraALaActual() throws Exception {
+        Question q = guardadaEn(QuestionStatus.RECHAZADA);
+        revisar(q.getId(), "autor1");
+
+        mvc.perform(get("/api/questions/" + q.getId() + "/versions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].version").value(1))
+                .andExpect(jsonPath("$[0].current").value(false))
+                .andExpect(jsonPath("$[0].status").value("RECHAZADA"))
+                .andExpect(jsonPath("$[0].archivedAt").isNotEmpty())
+                .andExpect(jsonPath("$[1].version").value(2))
+                .andExpect(jsonPath("$[1].current").value(true))
+                .andExpect(jsonPath("$[1].status").value("BORRADOR"))
+                .andExpect(jsonPath("$[1].context").value("Contexto corregido."));
+    }
+
+    @Test
+    void laVersionMejoradaRespondeConLosCodigosDeError() throws Exception {
+        revisar(guardadaEn(QuestionStatus.RECHAZADA).getId(), "autor2").andExpect(status().isForbidden());
+        revisar(guardadaEn(QuestionStatus.APROBADA).getId(), "autor1")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.messages[0]")
+                        .value("No se puede crear una version mejorada de una pregunta en estado Aprobada."));
+        revisar("no-existe", "autor1").andExpect(status().isNotFound());
+        mvc.perform(get("/api/questions/no-existe/versions")).andExpect(status().isNotFound());
     }
 
     @Test
