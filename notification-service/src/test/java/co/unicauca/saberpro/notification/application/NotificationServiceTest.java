@@ -2,6 +2,7 @@ package co.unicauca.saberpro.notification.application;
 
 import co.unicauca.saberpro.common.contract.EvaluationVerdict;
 import co.unicauca.saberpro.common.events.QuestionEvaluatedEvent;
+import co.unicauca.saberpro.common.events.QuestionResubmittedForReviewEvent;
 import co.unicauca.saberpro.common.events.ReviewersAssignedEvent;
 import co.unicauca.saberpro.notification.channel.NotificationChannel;
 import co.unicauca.saberpro.notification.directory.UserDirectory;
@@ -288,5 +289,147 @@ class NotificationServiceTest {
 
         assertEquals("OUTBOX", results.get(0).channel());
         assertEquals(1, outbox.sent.size());
+    }
+
+    // ---- HU06 (#60): version de la evaluacion y aviso de la version mejorada ----
+
+    @Test
+    void elCorreoDeRechazoIndicaLaVersionYComoCrearLaVersionMejorada() {
+        RecordingChannel smtp = new RecordingChannel("SMTP", true);
+        NotificationService service = new NotificationService(smtp, null, directory(List.of(AUTOR, ADMIN)));
+
+        service.onQuestionEvaluated(new QuestionEvaluatedEvent("q-1", 2, "autor1", "¿P?", "rev1",
+                EvaluationVerdict.RECHAZADA, "Falta precision.", Instant.now()));
+
+        Notification toAuthor = smtp.sent.get(0);
+        assertTrue(toAuthor.body().contains("Version evaluada: 2"));
+        assertTrue(toAuthor.body().contains("Crear version mejorada"));
+        Notification toAdmin = smtp.sent.get(1);
+        assertTrue(toAdmin.body().contains("Version evaluada: 2"));
+        assertFalse(toAdmin.body().contains("Crear version mejorada"));
+    }
+
+    @Test
+    void elCorreoDeAprobacionNoInvitaACrearVersionMejorada() {
+        RecordingChannel smtp = new RecordingChannel("SMTP", true);
+        NotificationService service = new NotificationService(smtp, null, directory(List.of(AUTOR)));
+
+        service.onQuestionEvaluated(new QuestionEvaluatedEvent("q-1", 1, "autor1", "¿P?", "rev1",
+                EvaluationVerdict.APROBADA, "Bien.", Instant.now()));
+
+        assertFalse(smtp.sent.get(0).body().contains("Crear version mejorada"));
+    }
+
+    private static final Recipient REV3 = new Recipient("rev3", "Revisor Tres", "rev3@x.co", "REVISOR");
+
+    private static QuestionResubmittedForReviewEvent resubmitted(List<String> previousReviewers) {
+        return new QuestionResubmittedForReviewEvent("q-1", 2, 2, "autor1", "¿Que patron permite agregar plugins?",
+                previousReviewers, "El distractor C es demasiado obvio.", Instant.now());
+    }
+
+    @Test
+    void laVersionMejoradaSeAvisaAAdministradoresRevisoresAnterioresYAutor() {
+        RecordingChannel smtp = new RecordingChannel("SMTP", true);
+        NotificationService service = new NotificationService(smtp, null,
+                directory(List.of(AUTOR, ADMIN, ADMIN2, REV1, REV2, REV3)));
+
+        List<DeliveryResult> results = service.onQuestionResubmitted(resubmitted(List.of("rev1", "rev2")));
+
+        assertEquals(5, results.size());
+        assertTrue(results.stream().allMatch(DeliveryResult::delivered));
+        assertEquals(List.of("admin@x.co", "admin2@x.co", "rev1@x.co", "rev2@x.co", "autor1@x.co"),
+                smtp.sent.stream().map(Notification::recipientEmail).toList());
+
+        Notification toAdmin = smtp.sent.get(0);
+        assertTrue(toAdmin.subject().contains("Version mejorada (v2)"));
+        assertTrue(toAdmin.body().contains("Debe asignarle revisores para la ronda 2"));
+        assertTrue(toAdmin.body().contains("Asignar revisores"));
+        assertTrue(toAdmin.body().contains("Autor: autor1"));
+        assertTrue(toAdmin.body().contains("Revisores de la ronda anterior: rev1, rev2"));
+        assertTrue(toAdmin.body().contains("El distractor C es demasiado obvio."));
+
+        Notification toReviewer = smtp.sent.get(2);
+        assertTrue(toReviewer.body().contains("El autor atendio sus observaciones y envio la version 2"));
+        assertTrue(toReviewer.body().contains("rechazo en la version 1"));
+
+        Notification toAuthor = smtp.sent.get(4);
+        assertTrue(toAuthor.body().contains("La version 2 de su pregunta quedo en revision"));
+        assertFalse(toAuthor.body().contains("Autor: autor1"));
+    }
+
+    @Test
+    void cadaPersonaRecibeUnSoloCorreoAunqueTengaVariosPapeles() {
+        Recipient adminRevisor = new Recipient("rev1", "Revisor Admin", "rev1@x.co", "ADMINISTRADOR");
+        Recipient autorAdmin = new Recipient("autor1", "Autor Admin", "autor1@x.co", "ADMINISTRADOR");
+        RecordingChannel smtp = new RecordingChannel("SMTP", true);
+        NotificationService service = new NotificationService(smtp, null, directory(List.of(adminRevisor, autorAdmin)));
+
+        service.onQuestionResubmitted(resubmitted(List.of("rev1", "rev1")));
+
+        assertEquals(List.of("rev1@x.co", "autor1@x.co"),
+                smtp.sent.stream().map(Notification::recipientEmail).toList());
+        assertTrue(smtp.sent.get(1).body().contains("La version 2 de su pregunta quedo en revision"));
+    }
+
+    @Test
+    void siFallaUnCorreoOUnaConsultaSeAvisaIgualALosDemas() {
+        NotificationChannel flaky = new NotificationChannel() {
+            @Override
+            public String name() {
+                return "SMTP";
+            }
+
+            @Override
+            public DeliveryResult send(Notification n) {
+                if (n.recipientEmail().equals("admin@x.co")) {
+                    throw new IllegalStateException("buzon lleno");
+                }
+                return DeliveryResult.delivered("SMTP", "ok");
+            }
+        };
+        UserDirectory partlyBroken = new UserDirectory() {
+            @Override
+            public Optional<Recipient> findByLogin(String login) {
+                if (login.equals("rev1")) {
+                    throw new IllegalStateException("user-service caido");
+                }
+                return directory(List.of(AUTOR, REV2)).findByLogin(login);
+            }
+
+            @Override
+            public List<Recipient> findAdministrators() {
+                return List.of(ADMIN);
+            }
+        };
+        NotificationService service = new NotificationService(flaky, null, partlyBroken);
+
+        List<DeliveryResult> results = service.onQuestionResubmitted(resubmitted(List.of("rev1", "rev2")));
+
+        assertEquals(3, results.size());
+        assertFalse(results.get(0).delivered());
+        assertTrue(results.get(1).delivered());
+        assertTrue(results.get(2).delivered());
+    }
+
+    @Test
+    void siNoSeConsiguenLosAdministradoresSeAvisaIgualAlAutor() {
+        RecordingChannel smtp = new RecordingChannel("SMTP", true);
+        UserDirectory noAdmins = new UserDirectory() {
+            @Override
+            public Optional<Recipient> findByLogin(String login) {
+                return directory(List.of(AUTOR)).findByLogin(login);
+            }
+
+            @Override
+            public List<Recipient> findAdministrators() {
+                throw new IllegalStateException("user-service caido");
+            }
+        };
+        NotificationService service = new NotificationService(smtp, null, noAdmins);
+
+        List<DeliveryResult> results = service.onQuestionResubmitted(resubmitted(List.of()));
+
+        assertEquals(1, results.size());
+        assertEquals("autor1@x.co", smtp.sent.get(0).recipientEmail());
     }
 }
