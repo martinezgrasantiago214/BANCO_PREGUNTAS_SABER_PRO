@@ -1,211 +1,4062 @@
 {
   "info": {
-    "_postman_id": "e3b5c419-7dab-42b4-bbf4-022593548b5d",
-    "name": "Banco de Preguntas Saber PRO - Microservicios (via API Gateway)",
-    "description": "Todas las peticiones pasan por el API Gateway ({{baseUrl}}). Las que responden 501 Not Implemented indican el issue de Jira que las implementa.",
+    "_postman_id": "3a1f0d7e-5c42-4f0b-9a7e-6d3c0c3c0c30",
+    "name": "Banco de Preguntas Saber PRO - Tercer corte (Keycloak + JWT)",
+    "description": "Todas las peticiones de negocio pasan por el API Gateway ({{baseUrl}}) con un token JWT emitido por Keycloak ({{keycloakUrl}}).\n\nRequisito: `docker compose up --build -d`.\n\nOrden: ejecutar la carpeta 0 (tokens) y luego las demas, o toda la coleccion con el Collection Runner. Los tokens duran 15 minutos; si vencen, volver a ejecutar la carpeta 0.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "01 POST login (autor1)",
-      "request": {
-        "method": "POST",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "url": {"raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"]},
-        "description": "user-service. 200 con los datos del usuario.",
-        "body": {"mode": "raw", "raw": "{\n  \"login\": \"autor1\",\n  \"password\": \"Autor123!\"\n}"}
-      }
-    },
-    {
-      "name": "02 POST login con clave incorrecta (401)",
-      "request": {
-        "method": "POST",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "url": {"raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"]},
-        "body": {"mode": "raw", "raw": "{\n  \"login\": \"autor1\",\n  \"password\": \"incorrecta\"\n}"}
-      }
-    },
-    {
-      "name": "03 POST registrar usuario",
-      "request": {
-        "method": "POST",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "url": {"raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"]},
-        "description": "user-service. 201, o 400 si el login ya existe o la clave no cumple la politica.",
-        "body": {"mode": "raw", "raw": "{\n  \"login\": \"rev3\",\n  \"fullName\": \"Docente Revisor Tres\",\n  \"email\": \"rev3@unicauca.edu.co\",\n  \"role\": \"REVISOR\",\n  \"password\": \"Revisor123!\"\n}"}
-      }
-    },
-    {
-      "name": "04 GET usuarios",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {"raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"]}
-      }
-    },
-    {
-      "name": "05 GET revisores (HU04)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {"raw": "{{baseUrl}}/api/users/reviewers", "host": ["{{baseUrl}}"], "path": ["api", "users", "reviewers"]}
-      }
-    },
-    {
-      "name": "06 GET usuario por login",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {"raw": "{{baseUrl}}/api/users/rev1", "host": ["{{baseUrl}}"], "path": ["api", "users", "rev1"]},
-        "description": "Lo usa el notification-service para obtener el correo de un usuario."
-      }
-    },
-    {
-      "name": "07 GET tipos de pregunta",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {"raw": "{{baseUrl}}/api/questions/types", "host": ["{{baseUrl}}"], "path": ["api", "questions", "types"]},
-        "description": "question-service. Fabricas (Factory Method) cargadas por reflexion."
-      }
-    },
-    {
-      "name": "08 POST crear pregunta (HU01) [PSP-16/17/18]",
-      "event": [
+      "name": "0. Tokens de Keycloak (un usuario por rol)",
+      "description": "Ejecutar primero: guarda un token por rol en las variables de la coleccion (duran 15 minutos).",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "if (pm.response.code === 201) {",
-              "    pm.collectionVariables.set('questionId', pm.response.json().id);",
-              "}"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "url": {"raw": "{{baseUrl}}/api/questions", "host": ["{{baseUrl}}"], "path": ["api", "questions"]},
-        "description": "201 y guarda el id en questionId. Hasta implementar PSP-18 responde 501.",
-        "body": {"mode": "raw", "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\"Microkernel\", \"Cliente-Servidor\", \"Capas\", \"Broker\"],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"MEDIO\",\n  \"authorLogin\": \"autor1\"\n}"}
-      }
-    },
-    {
-      "name": "09 GET mis preguntas con filtros y paginacion (HU03) [PSP-24..27]",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/questions?author=autor1&status=BORRADOR&keyword=patron&page=1&size=10",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "questions"],
-          "query": [
-            {"key": "author", "value": "autor1"},
-            {"key": "status", "value": "BORRADOR"},
-            {"key": "keyword", "value": "patron"},
-            {"key": "page", "value": "1"},
-            {"key": "size", "value": "10"}
+          "name": "01 Token de admin (ADMINISTRADOR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Password grant contra el cliente publico saberpro-frontend (igual que el login del frontend). Guarda {{tokenAdmin}}.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{frontendClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "admin",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Admin123!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('tokenAdmin', body.access_token);",
+                  "const claims = JSON.parse(require('atob')(body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('El token trae el rol ADMINISTRADOR', function () {",
+                  "    pm.expect(claims.realm_access.roles).to.include('ADMINISTRADOR');",
+                  "});",
+                  "pm.test('La audiencia es saberpro-api', function () {",
+                  "    pm.expect([].concat(claims.aud)).to.include('saberpro-api');",
+                  "});",
+                  "pm.test('preferred_username = admin', function () { pm.expect(claims.preferred_username).to.eql('admin'); });",
+                  "pm.test('Vence en 15 minutos', function () { pm.expect(body.expires_in).to.eql(900); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Token de autor1 (AUTOR_PREGUNTAS)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Password grant contra el cliente publico saberpro-frontend (igual que el login del frontend). Guarda {{tokenAutor1}}.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{frontendClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "autor1",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Autor123!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('tokenAutor1', body.access_token);",
+                  "const claims = JSON.parse(require('atob')(body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('El token trae el rol AUTOR_PREGUNTAS', function () {",
+                  "    pm.expect(claims.realm_access.roles).to.include('AUTOR_PREGUNTAS');",
+                  "});",
+                  "pm.test('La audiencia es saberpro-api', function () {",
+                  "    pm.expect([].concat(claims.aud)).to.include('saberpro-api');",
+                  "});",
+                  "pm.test('preferred_username = autor1', function () { pm.expect(claims.preferred_username).to.eql('autor1'); });",
+                  "pm.test('Vence en 15 minutos', function () { pm.expect(body.expires_in).to.eql(900); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Token de autor2 (AUTOR_PREGUNTAS)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Password grant contra el cliente publico saberpro-frontend (igual que el login del frontend). Guarda {{tokenAutor2}}.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{frontendClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "autor2",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Autor123!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('tokenAutor2', body.access_token);",
+                  "const claims = JSON.parse(require('atob')(body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('El token trae el rol AUTOR_PREGUNTAS', function () {",
+                  "    pm.expect(claims.realm_access.roles).to.include('AUTOR_PREGUNTAS');",
+                  "});",
+                  "pm.test('La audiencia es saberpro-api', function () {",
+                  "    pm.expect([].concat(claims.aud)).to.include('saberpro-api');",
+                  "});",
+                  "pm.test('preferred_username = autor2', function () { pm.expect(claims.preferred_username).to.eql('autor2'); });",
+                  "pm.test('Vence en 15 minutos', function () { pm.expect(body.expires_in).to.eql(900); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Token de rev1 (REVISOR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Password grant contra el cliente publico saberpro-frontend (igual que el login del frontend). Guarda {{tokenRev1}}.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{frontendClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "rev1",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Revisor123!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('tokenRev1', body.access_token);",
+                  "const claims = JSON.parse(require('atob')(body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('El token trae el rol REVISOR', function () {",
+                  "    pm.expect(claims.realm_access.roles).to.include('REVISOR');",
+                  "});",
+                  "pm.test('La audiencia es saberpro-api', function () {",
+                  "    pm.expect([].concat(claims.aud)).to.include('saberpro-api');",
+                  "});",
+                  "pm.test('preferred_username = rev1', function () { pm.expect(claims.preferred_username).to.eql('rev1'); });",
+                  "pm.test('Vence en 15 minutos', function () { pm.expect(body.expires_in).to.eql(900); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Token de rev2 (REVISOR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Password grant contra el cliente publico saberpro-frontend (igual que el login del frontend). Guarda {{tokenRev2}}.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{frontendClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "rev2",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Revisor123!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('tokenRev2', body.access_token);",
+                  "const claims = JSON.parse(require('atob')(body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('El token trae el rol REVISOR', function () {",
+                  "    pm.expect(claims.realm_access.roles).to.include('REVISOR');",
+                  "});",
+                  "pm.test('La audiencia es saberpro-api', function () {",
+                  "    pm.expect([].concat(claims.aud)).to.include('saberpro-api');",
+                  "});",
+                  "pm.test('preferred_username = rev2', function () { pm.expect(claims.preferred_username).to.eql('rev2'); });",
+                  "pm.test('Vence en 15 minutos', function () { pm.expect(body.expires_in).to.eql(900); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Token de rev3 (REVISOR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Password grant contra el cliente publico saberpro-frontend (igual que el login del frontend). Guarda {{tokenRev3}}.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{frontendClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "rev3",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Revisor123!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('tokenRev3', body.access_token);",
+                  "const claims = JSON.parse(require('atob')(body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('El token trae el rol REVISOR', function () {",
+                  "    pm.expect(claims.realm_access.roles).to.include('REVISOR');",
+                  "});",
+                  "pm.test('La audiencia es saberpro-api', function () {",
+                  "    pm.expect([].concat(claims.aud)).to.include('saberpro-api');",
+                  "});",
+                  "pm.test('preferred_username = rev3', function () { pm.expect(claims.preferred_username).to.eql('rev3'); });",
+                  "pm.test('Vence en 15 minutos', function () { pm.expect(body.expires_in).to.eql(900); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Token de servicio (client credentials, rol SERVICIO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Token que usan los microservicios para llamarse entre si (ServiceTokenProvider).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "saberpro-backend",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{serviceClientSecret}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('tokenServicio', body.access_token);",
+                  "const claims = JSON.parse(require('atob')(body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('El token de servicio trae el rol SERVICIO', function () {",
+                  "    pm.expect(claims.realm_access.roles).to.include('SERVICIO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Login con clave incorrecta (401 de Keycloak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{frontendClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "autor1",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "ClaveIncorrecta1!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('Keycloak responde invalid_grant', function () {",
+                  "    pm.expect(pm.response.json().error).to.eql('invalid_grant');",
+                  "});"
+                ]
+              }
+            }
           ]
         }
-      }
+      ]
     },
     {
-      "name": "10 GET pregunta por id",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {"raw": "{{baseUrl}}/api/questions/{{questionId}}", "host": ["{{baseUrl}}"], "path": ["api", "questions", "{{questionId}}"]},
-        "description": "200, o 404 si no existe. Incluye status, statusLabel y statusColor (HU02)."
-      }
-    },
-    {
-      "name": "11 PUT editar pregunta (HU03) [PSP-28]",
-      "request": {
-        "method": "PUT",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "url": {"raw": "{{baseUrl}}/api/questions/{{questionId}}", "host": ["{{baseUrl}}"], "path": ["api", "questions", "{{questionId}}"]},
-        "description": "Solo el autor y solo en Borrador.",
-        "body": {"mode": "raw", "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Contexto editado de la pregunta.\",\n  \"directQuestion\": \"¿Que patron permite agregar plugins sin tocar el nucleo?\",\n  \"distractors\": [\"Microkernel\", \"Cliente-Servidor\", \"Capas\", \"Broker\"],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El Microkernel separa el nucleo de los plugins.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"ALTO\",\n  \"authorLogin\": \"autor1\"\n}"}
-      }
-    },
-    {
-      "name": "12 PATCH enviar a revision (HU02) [PSP-21]",
-      "request": {
-        "method": "PATCH",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "url": {"raw": "{{baseUrl}}/api/questions/{{questionId}}/submit-review", "host": ["{{baseUrl}}"], "path": ["api", "questions", "{{questionId}}", "submit-review"]},
-        "description": "Borrador -> Pendiente de revision. Publica el evento question.submitted.",
-        "body": {"mode": "raw", "raw": "{\n  \"authorLogin\": \"autor1\"\n}"}
-      }
-    },
-    {
-      "name": "13 GET preguntas pendientes de revision (HU04) [PSP-30]",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {"raw": "{{baseUrl}}/api/reviews/pending-questions", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "pending-questions"]}
-      }
-    },
-    {
-      "name": "14 POST asignar revisores (HU04) [PSP-31..34]",
-      "request": {
-        "method": "POST",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "url": {"raw": "{{baseUrl}}/api/reviews/assignments", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "assignments"]},
-        "description": "Entre 1 y 3 revisores. Publica review.assigned y el notification-service envia los correos.",
-        "body": {"mode": "raw", "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"reviewers\": [\"rev1\", \"rev2\"],\n  \"assignedBy\": \"admin\"\n}"}
-      }
-    },
-    {
-      "name": "15 GET preguntas asignadas a rev1 (HU05) [PSP-45]",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/reviews/assignments?reviewer=rev1",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "reviews", "assignments"],
-          "query": [{"key": "reviewer", "value": "rev1"}]
+      "name": "1. Gestion de usuarios y roles en Keycloak",
+      "description": "RNF1: Admin REST API de Keycloak. Lista roles y usuarios, crea un usuario, busca su id, le asigna el rol REVISOR, verifica que su token lo trae y al final lo elimina.",
+      "item": [
+        {
+          "name": "01 Token del administrador de Keycloak (realm master)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/master/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "master",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Administrador de la consola de Keycloak (KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD del docker-compose).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "admin-cli",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{keycloakAdminUser}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{keycloakAdminPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set('tokenKeycloakAdmin', pm.response.json().access_token);",
+                  "// Login unico para el usuario que se crea en esta carpeta",
+                  "pm.collectionVariables.set('nuevoUsuario', 'revisor' + Date.now().toString().slice(-6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Listar los roles del realm saberpro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/roles",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "roles"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const names = pm.response.json().map(r => r.name);",
+                  "pm.test('Existen los 4 roles del sistema', function () {",
+                  "    pm.expect(names).to.include.members(['ADMINISTRADOR', 'AUTOR_PREGUNTAS', 'REVISOR', 'SERVICIO']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Listar los usuarios del realm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/users?max=100",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "max",
+                  "value": "100"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const logins = pm.response.json().map(u => u.username);",
+                  "pm.test('Estan los usuarios de prueba', function () {",
+                  "    pm.expect(logins).to.include.members(['admin', 'autor1', 'autor2', 'rev1', 'rev2', 'rev3']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Crear un usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/users",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{nuevoUsuario}}\",\n  \"email\": \"{{nuevoUsuario}}@unicauca.edu.co\",\n  \"firstName\": \"Revisor\",\n  \"lastName\": \"Postman\",\n  \"enabled\": true,\n  \"emailVerified\": true,\n  \"credentials\": [\n    {\n      \"type\": \"password\",\n      \"value\": \"Revisor123!\",\n      \"temporary\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Devuelve la ubicacion del usuario creado', function () {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/users/');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Buscar el id del usuario creado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/users?username={{nuevoUsuario}}&exact=true",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "username",
+                  "value": "{{nuevoUsuario}}"
+                },
+                {
+                  "key": "exact",
+                  "value": "true"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const users = pm.response.json();",
+                  "pm.test('Encuentra exactamente un usuario', function () { pm.expect(users).to.have.lengthOf(1); });",
+                  "pm.collectionVariables.set('nuevoUsuarioId', users[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Consultar el rol REVISOR",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/roles/REVISOR",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "roles",
+                "REVISOR"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const role = pm.response.json();",
+                  "pm.collectionVariables.set('rolRevisor', JSON.stringify([{ id: role.id, name: role.name }]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Asignar el rol REVISOR al usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/users/{{nuevoUsuarioId}}/role-mappings/realm",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "users",
+                "{{nuevoUsuarioId}}",
+                "role-mappings",
+                "realm"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{rolRevisor}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Verificar los roles del usuario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/users/{{nuevoUsuarioId}}/role-mappings/realm",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "users",
+                "{{nuevoUsuarioId}}",
+                "role-mappings",
+                "realm"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El usuario tiene el rol REVISOR', function () {",
+                  "    pm.expect(pm.response.json().map(r => r.name)).to.include('REVISOR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 El nuevo usuario inicia sesion y su token trae REVISOR",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{frontendClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{nuevoUsuario}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Revisor123!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const t = pm.response.json().access_token;",
+                  "const claims = JSON.parse(require('atob')(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('El token trae el rol asignado', function () {",
+                  "    pm.expect(claims.realm_access.roles).to.include('REVISOR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 El user-service lo ve como revisor (HU04)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/reviewers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "reviewers"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El nuevo usuario aparece entre los revisores', function () {",
+                  "    const logins = pm.response.json().map(u => u.login);",
+                  "    pm.expect(logins).to.include(pm.collectionVariables.get('nuevoUsuario'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 Quitar el rol REVISOR",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/users/{{nuevoUsuarioId}}/role-mappings/realm",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "users",
+                "{{nuevoUsuarioId}}",
+                "role-mappings",
+                "realm"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{rolRevisor}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 Eliminar el usuario de prueba",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/users/{{nuevoUsuarioId}}",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "users",
+                "{{nuevoUsuarioId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenKeycloakAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
         }
-      }
+      ]
     },
     {
-      "name": "16 POST evaluar pregunta (HU05) [PSP-47..49]",
-      "request": {
-        "method": "POST",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "url": {"raw": "{{baseUrl}}/api/reviews/evaluations", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "evaluations"]},
-        "description": "verdict: APROBADA o RECHAZADA. Publica review.evaluated (cambia el estado y notifica).",
-        "body": {"mode": "raw", "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"reviewerLogin\": \"rev1\",\n  \"verdict\": \"RECHAZADA\",\n  \"observations\": \"El distractor 'Capas' es demasiado obvio; reemplazarlo.\"\n}"}
-      }
-    },
-    {
-      "name": "17 GET observaciones de una pregunta (HU05) [PSP-47]",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/reviews/evaluations?questionId={{questionId}}",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "reviews", "evaluations"],
-          "query": [{"key": "questionId", "value": "{{questionId}}"}]
+      "name": "2. Usuarios (user-service sobre Keycloak)",
+      "description": "Endpoints del user-service a traves del gateway.",
+      "item": [
+        {
+          "name": "01 Mis datos, tomados del token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Es autor1 con rol AUTOR_PREGUNTAS', function () {",
+                  "    const u = pm.response.json();",
+                  "    pm.expect(u.login).to.eql('autor1');",
+                  "    pm.expect(u.role).to.eql('AUTOR_PREGUNTAS');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Listar usuarios (administrador)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Trae los usuarios del realm', function () {",
+                  "    pm.expect(pm.response.json().length).to.be.at.least(6);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Listar revisores (HU04)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/reviewers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "reviewers"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Solo revisores', function () {",
+                  "    pm.response.json().forEach(u => pm.expect(u.role).to.eql('REVISOR'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Consultar usuario por login (el mismo usuario)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/rev1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "rev1"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Es rev1', function () { pm.expect(pm.response.json().login).to.eql('rev1'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Registrar un usuario por el user-service (publico)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "El user-service es un adaptador del Admin API de Keycloak; no guarda claves.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{autorRegistrado}}\",\n  \"fullName\": \"Autor Registrado Postman\",\n  \"email\": \"{{autorRegistrado}}@unicauca.edu.co\",\n  \"role\": \"AUTOR_PREGUNTAS\",\n  \"password\": \"Autor123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('autorRegistrado', 'autor' + Date.now().toString().slice(-6));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Queda registrado en Keycloak con rol de autor', function () {",
+                  "    pm.expect(pm.response.json().role).to.eql('AUTOR_PREGUNTAS');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Registro anonimo como ADMINISTRADOR (rechazado)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"intruso\",\n  \"fullName\": \"Intruso\",\n  \"email\": \"intruso@unicauca.edu.co\",\n  \"role\": \"ADMINISTRADOR\",\n  \"password\": \"Intruso123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No se puede auto-asignar el rol Administrador', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Registro con clave debil (400 con todos los errores)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"debil\",\n  \"fullName\": \"Clave Debil\",\n  \"email\": \"debil@unicauca.edu.co\",\n  \"role\": \"REVISOR\",\n  \"password\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Informa los errores de la politica de claves', function () {",
+                  "    pm.expect(pm.response.json().messages.length).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
-      }
+      ]
     },
     {
-      "name": "18 GET documentacion OpenAPI del question-service",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {"raw": "{{baseUrl}}/docs/question-service/v3/api-docs", "host": ["{{baseUrl}}"], "path": ["docs", "question-service", "v3", "api-docs"]},
-        "description": "Swagger UI unificado: {{baseUrl}}/swagger-ui.html"
-      }
+      "name": "3. Seguridad: 401 y 403",
+      "description": "Peticiones sin token, con token alterado o con un rol que no corresponde.",
+      "item": [
+        {
+          "name": "01 Sin token (401 en el gateway)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Token con firma alterada (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAlterado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = pm.collectionVariables.get('tokenAutor1');",
+                  "const parts = t.split('.');",
+                  "// Se cambia el payload: la firma ya no corresponde",
+                  "const payload = JSON.parse(require('atob')(parts[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "payload.realm_access.roles.push('ADMINISTRADOR');",
+                  "parts[1] = require('btoa')(JSON.stringify(payload)).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "pm.collectionVariables.set('tokenAlterado', parts.join('.'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Token que no es JWT (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "no-es-un-jwt",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Autor intenta ver preguntas pendientes (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/pending-questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "pending-questions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Autor intenta asignar revisores (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"cualquiera\",\n  \"reviewers\": [\n    \"rev1\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Autor intenta evaluar (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "evaluations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"cualquiera\",\n  \"verdict\": \"APROBADA\",\n  \"observations\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Revisor intenta crear una pregunta (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\n    \"Microkernel\",\n    \"Cliente-Servidor\",\n    \"Capas\",\n    \"Broker\"\n  ],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"MEDIO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Administrador intenta crear una pregunta (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\n    \"Microkernel\",\n    \"Cliente-Servidor\",\n    \"Capas\",\n    \"Broker\"\n  ],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"MEDIO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 Autor intenta listar usuarios (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 Autor intenta consultar a otro usuario (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/rev1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "rev1"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 Revisor pide las asignaciones de otro revisor (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/assignments?reviewer=rev2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "assignments"
+              ],
+              "query": [
+                {
+                  "key": "reviewer",
+                  "value": "rev2"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Flujo completo HU01 a HU06 (dos rondas de revision)",
+      "description": "Crear, editar, enviar, asignar, rechazar, ver el historial, crear la version mejorada, reenviar y aprobar en la ronda 2. Ejecutar en orden con el Collection Runner.",
+      "item": [
+        {
+          "name": "01 Tipos de pregunta (fabricas cargadas por reflexion)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "types"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Incluye MULTIPLE_CHOICE', function () {",
+                  "    pm.expect(JSON.stringify(pm.response.json())).to.include('MULTIPLE_CHOICE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 HU01 Pregunta invalida (400 con todos los errores)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"\",\n  \"directQuestion\": \"\",\n  \"distractors\": [\n    \"A\",\n    \"B\",\n    \"C\"\n  ],\n  \"correctAnswer\": \"Z\",\n  \"justification\": \"\",\n  \"bibliography\": \"\",\n  \"competence\": \"\",\n  \"topic\": \"\",\n  \"subtopic\": \"\",\n  \"difficultyLevel\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Devuelve varios errores juntos', function () {",
+                  "    pm.expect(pm.response.json().messages.length).to.be.above(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 HU01 Crear pregunta (autor1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\n    \"Microkernel\",\n    \"Cliente-Servidor\",\n    \"Capas\",\n    \"Broker\"\n  ],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"MEDIO\",\n  \"authorLogin\": \"autor2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "const p = pm.response.json();",
+                  "pm.collectionVariables.set('questionId', p.id);",
+                  "pm.test('Queda en Borrador, version 1', function () {",
+                  "    pm.expect(p.status).to.eql('BORRADOR');",
+                  "    pm.expect(p.version).to.eql(1);",
+                  "});",
+                  "pm.test('El autor sale del token, no del cuerpo (se envio autor2)', function () {",
+                  "    pm.expect(p.authorLogin).to.eql('autor1');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 HU03 Mis preguntas con filtros y paginacion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions?status=BORRADOR&keyword=Microkernel&page=1&size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "BORRADOR"
+                },
+                {
+                  "key": "keyword",
+                  "value": "Microkernel"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "5"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const page = pm.response.json();",
+                  "pm.test('Pagina de maximo 5 elementos', function () { pm.expect(page.items.length).to.be.at.most(5); });",
+                  "pm.test('Solo preguntas de autor1', function () {",
+                  "    page.items.forEach(i => pm.expect(i.authorLogin).to.eql('autor1'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 HU03 autor2 pide las de autor1 y recibe solo las suyas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions?author=autor1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ],
+              "query": [
+                {
+                  "key": "author",
+                  "value": "autor1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor2}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El filtro de autor lo fuerza el token', function () {",
+                  "    pm.response.json().items.forEach(i => pm.expect(i.authorLogin).to.eql('autor2'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 HU03 Ver la pregunta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Es editable', function () { pm.expect(pm.response.json().editable).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 HU03 Editar el borrador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\n    \"Microkernel\",\n    \"Cliente-Servidor\",\n    \"Capas\",\n    \"Broker\"\n  ],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel y plugins\",\n  \"difficultyLevel\": \"MEDIO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Guarda el cambio', function () {",
+                  "    pm.expect(pm.response.json().subtopic).to.eql('Microkernel y plugins');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 HU03 autor2 intenta editar la pregunta de autor1 (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor2}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\n    \"Microkernel\",\n    \"Cliente-Servidor\",\n    \"Capas\",\n    \"Broker\"\n  ],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"MEDIO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 HU02 Enviar a revision",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}/submit-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}",
+                "submit-review"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Pasa a Pendiente de revision', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('PENDIENTE_REVISION');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 HU02 Enviar otra vez (409, patron State)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}/submit-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}",
+                "submit-review"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 HU04 Preguntas pendientes (ronda 1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/pending-questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "pending-questions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Los eventos viajan por RabbitMQ: se espera un momento a que el otro servicio los procese.",
+                  "setTimeout(function () {}, 2000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const p = pm.response.json().find(x => x.questionId === pm.collectionVariables.get('questionId'));",
+                  "pm.test('La pregunta llego por question.submitted', function () { pm.expect(p).to.not.be.undefined; });",
+                  "pm.test('Ronda 1, version 1', function () {",
+                  "    pm.expect(p.round).to.eql(1);",
+                  "    pm.expect(p.questionVersion).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 HU04 Asignar al autor como revisor (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"reviewers\": [\n    \"autor1\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 HU04 Asignar 4 revisores (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"reviewers\": [\n    \"rev1\",\n    \"rev2\",\n    \"rev3\",\n    \"admin\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 HU04 Asignar rev1 y rev2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"reviewers\": [\n    \"rev1\",\n    \"rev2\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "const a = pm.response.json();",
+                  "pm.test('Dos asignaciones en la ronda 1', function () {",
+                  "    pm.expect(a).to.have.lengthOf(2);",
+                  "    a.forEach(x => pm.expect(x.round).to.eql(1));",
+                  "});",
+                  "pm.test('El administrador sale del token', function () { pm.expect(a[0].assignedBy).to.eql('admin'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 HU05 Mis asignaciones (rev1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const a = pm.response.json().find(x => x.questionId === pm.collectionVariables.get('questionId'));",
+                  "pm.test('La pregunta esta asignada y activa', function () {",
+                  "    pm.expect(a).to.not.be.undefined;",
+                  "    pm.expect(a.active).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 HU05 rev3 no asignado intenta evaluar (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "evaluations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev3}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"verdict\": \"APROBADA\",\n  \"observations\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 HU05 Rechazar sin observaciones (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "evaluations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"verdict\": \"RECHAZADA\",\n  \"observations\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 HU05 rev1 rechaza con observaciones",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "evaluations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"verdict\": \"RECHAZADA\",\n  \"observations\": \"El distractor 'Capas' es demasiado obvio; reemplazarlo y citar el capitulo en la justificacion.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "const e = pm.response.json();",
+                  "pm.test('Veredicto de rev1 en la ronda 1', function () {",
+                  "    pm.expect(e.verdict).to.eql('RECHAZADA');",
+                  "    pm.expect(e.reviewerLogin).to.eql('rev1');",
+                  "    pm.expect(e.round).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 HU05 rev2 evalua una ronda ya decidida (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "evaluations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev2}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"verdict\": \"APROBADA\",\n  \"observations\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20 HU05 La pregunta quedo Rechazada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Los eventos viajan por RabbitMQ: se espera un momento a que el otro servicio los procese.",
+                  "setTimeout(function () {}, 2000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const p = pm.response.json();",
+                  "pm.test('Estado Rechazada (review.evaluated)', function () { pm.expect(p.status).to.eql('RECHAZADA'); });",
+                  "pm.test('Se puede crear una version mejorada', function () { pm.expect(p.revisable).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 HU06 Historial de revisiones (autor)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/history/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "history",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const h = pm.response.json();",
+                  "pm.test('Una ronda, rechazada, con observaciones', function () {",
+                  "    pm.expect(h.rounds).to.have.lengthOf(1);",
+                  "    pm.expect(h.rounds[0].evaluation.verdict).to.eql('RECHAZADA');",
+                  "    pm.expect(h.rounds[0].evaluation.observations).to.include('Capas');",
+                  "});",
+                  "pm.test('Muestra los revisores asignados', function () {",
+                  "    pm.expect(h.rounds[0].reviewers.map(r => r.reviewerLogin)).to.include.members(['rev1', 'rev2']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22 HU06 autor2 intenta ver el historial (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/history/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "history",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor2}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 HU05/HU06 Observaciones de todas las rondas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/evaluations?questionId={{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "evaluations"
+              ],
+              "query": [
+                {
+                  "key": "questionId",
+                  "value": "{{questionId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Una evaluacion', function () { pm.expect(pm.response.json()).to.have.lengthOf(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 HU06 autor2 intenta crear la version mejorada (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}/revisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}",
+                "revisions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor2}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\n    \"Microkernel\",\n    \"Cliente-Servidor\",\n    \"Tuberias y Filtros\",\n    \"Broker\"\n  ],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad (Richards, 2015, cap. 3). Tuberias y Filtros encadena transformaciones, pero no admite extensiones del nucleo.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015, cap. 3.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"MEDIO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 HU06 Crear la version mejorada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}/revisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}",
+                "revisions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\n    \"Microkernel\",\n    \"Cliente-Servidor\",\n    \"Tuberias y Filtros\",\n    \"Broker\"\n  ],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad (Richards, 2015, cap. 3). Tuberias y Filtros encadena transformaciones, pero no admite extensiones del nucleo.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015, cap. 3.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"MEDIO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "const p = pm.response.json();",
+                  "pm.test('Misma pregunta, version 2, otra vez en Borrador', function () {",
+                  "    pm.expect(p.id).to.eql(pm.collectionVariables.get('questionId'));",
+                  "    pm.expect(p.version).to.eql(2);",
+                  "    pm.expect(p.status).to.eql('BORRADOR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 HU06 Otra version desde Borrador (409, patron State)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}/revisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}",
+                "revisions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MULTIPLE_CHOICE\",\n  \"context\": \"Una empresa necesita que su banco de preguntas admita nuevos tipos de pregunta sin modificar el nucleo del sistema.\",\n  \"directQuestion\": \"¿Que patron arquitectonico permite agregar funcionalidad mediante plugins sin modificar el nucleo?\",\n  \"distractors\": [\n    \"Microkernel\",\n    \"Cliente-Servidor\",\n    \"Tuberias y Filtros\",\n    \"Broker\"\n  ],\n  \"correctAnswer\": \"Microkernel\",\n  \"justification\": \"El patron Microkernel separa un nucleo minimo de los plugins que extienden su funcionalidad (Richards, 2015, cap. 3). Tuberias y Filtros encadena transformaciones, pero no admite extensiones del nucleo.\",\n  \"bibliography\": \"Richards, M. Software Architecture Patterns. O'Reilly, 2015, cap. 3.\",\n  \"competence\": \"Arquitectura de software\",\n  \"topic\": \"Patrones arquitectonicos\",\n  \"subtopic\": \"Microkernel\",\n  \"difficultyLevel\": \"MEDIO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 HU06 Versiones de la pregunta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}",
+                "versions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const v = pm.response.json();",
+                  "pm.test('Version 1 archivada y version 2 actual', function () {",
+                  "    pm.expect(v).to.have.lengthOf(2);",
+                  "    pm.expect(v[0].version).to.eql(1);",
+                  "    pm.expect(v[0].current).to.be.false;",
+                  "    pm.expect(v[1].version).to.eql(2);",
+                  "    pm.expect(v[1].current).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 HU06 Reenviar a revision (HU02)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}/submit-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}",
+                "submit-review"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Pendiente de revision', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('PENDIENTE_REVISION');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29 HU06 El administrador la ve en la ronda 2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/pending-questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "pending-questions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Los eventos viajan por RabbitMQ: se espera un momento a que el otro servicio los procese.",
+                  "setTimeout(function () {}, 2000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const p = pm.response.json().find(x => x.questionId === pm.collectionVariables.get('questionId'));",
+                  "pm.test('Ronda 2 con la version 2 (review.resubmitted)', function () {",
+                  "    pm.expect(p).to.not.be.undefined;",
+                  "    pm.expect(p.round).to.eql(2);",
+                  "    pm.expect(p.questionVersion).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30 HU04 Asignar rev3 a la ronda 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"reviewers\": [\n    \"rev3\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Asignado en la ronda 2', function () {",
+                  "    pm.expect(pm.response.json()[0].round).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31 HU05 rev1 ya no puede evaluar la ronda 2 (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "evaluations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"verdict\": \"APROBADA\",\n  \"observations\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32 HU05 rev3 aprueba la version 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "evaluations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev3}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"verdict\": \"APROBADA\",\n  \"observations\": \"Se corrigieron los distractores y la justificacion.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Aprobada en la ronda 2', function () {",
+                  "    const e = pm.response.json();",
+                  "    pm.expect(e.verdict).to.eql('APROBADA');",
+                  "    pm.expect(e.round).to.eql(2);",
+                  "    pm.expect(e.questionVersion).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "33 La pregunta quedo Aprobada en su version 2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/questions/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Los eventos viajan por RabbitMQ: se espera un momento a que el otro servicio los procese.",
+                  "setTimeout(function () {}, 2000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aprobada, version 2', function () {",
+                  "    const p = pm.response.json();",
+                  "    pm.expect(p.status).to.eql('APROBADA');",
+                  "    pm.expect(p.version).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "34 HU06 Historial completo (dos rondas)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/history/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "history",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutor1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const h = pm.response.json();",
+                  "pm.test('Ronda 1 rechazada y ronda 2 aprobada', function () {",
+                  "    pm.expect(h.rounds).to.have.lengthOf(2);",
+                  "    pm.expect(h.rounds[0].evaluation.verdict).to.eql('RECHAZADA');",
+                  "    pm.expect(h.rounds[1].evaluation.verdict).to.eql('APROBADA');",
+                  "    pm.expect(h.rounds[1].questionVersion).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35 HU06 rev1 (revisor de la ronda 1) puede ver el historial",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/history/{{questionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "history",
+                "{{questionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36 HU05 La asignacion de rev1 quedo inactiva",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenRev1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "const a = pm.response.json().find(x => x.questionId === pm.collectionVariables.get('questionId'));",
+                  "pm.test('La ronda 1 ya no se puede evaluar', function () { pm.expect(a.active).to.be.false; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Documentacion y salud",
+      "description": "",
+      "item": [
+        {
+          "name": "01 OpenAPI del question-service (por el gateway)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/docs/question-service/v3/api-docs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docs",
+                "question-service",
+                "v3",
+                "api-docs"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Declara el esquema bearer-jwt', function () {",
+                  "    pm.expect(JSON.stringify(pm.response.json().components.securitySchemes)).to.include('bearer');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Salud del gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
-    {"key": "baseUrl", "value": "http://localhost:8080"},
-    {"key": "questionId", "value": ""}
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "realm",
+      "value": "saberpro"
+    },
+    {
+      "key": "frontendClientId",
+      "value": "saberpro-frontend"
+    },
+    {
+      "key": "serviceClientSecret",
+      "value": "saberpro-backend-secret"
+    },
+    {
+      "key": "keycloakAdminUser",
+      "value": "admin"
+    },
+    {
+      "key": "keycloakAdminPassword",
+      "value": "admin"
+    },
+    {
+      "key": "tokenAdmin",
+      "value": ""
+    },
+    {
+      "key": "tokenAutor1",
+      "value": ""
+    },
+    {
+      "key": "tokenAutor2",
+      "value": ""
+    },
+    {
+      "key": "tokenRev1",
+      "value": ""
+    },
+    {
+      "key": "tokenRev2",
+      "value": ""
+    },
+    {
+      "key": "tokenRev3",
+      "value": ""
+    },
+    {
+      "key": "tokenServicio",
+      "value": ""
+    },
+    {
+      "key": "tokenKeycloakAdmin",
+      "value": ""
+    },
+    {
+      "key": "tokenAlterado",
+      "value": ""
+    },
+    {
+      "key": "nuevoUsuario",
+      "value": ""
+    },
+    {
+      "key": "nuevoUsuarioId",
+      "value": ""
+    },
+    {
+      "key": "rolRevisor",
+      "value": ""
+    },
+    {
+      "key": "autorRegistrado",
+      "value": ""
+    },
+    {
+      "key": "questionId",
+      "value": ""
+    }
   ]
 }
