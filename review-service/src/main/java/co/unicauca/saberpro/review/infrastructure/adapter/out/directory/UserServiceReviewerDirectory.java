@@ -13,7 +13,7 @@ import org.springframework.web.client.RestClientException;
 /**
  * Adaptador de salida del puerto {@link ReviewerDirectory}: consulta el API
  * REST del user-service (GET /api/users/{login}), que a su vez lee los
- * usuarios y roles. En #49 el RestClient recibe el interceptor que
+ * usuarios y roles de Keycloak. El RestClient ya trae el interceptor que
  * agrega el token de servicio (client credentials).
  */
 public class UserServiceReviewerDirectory implements ReviewerDirectory {

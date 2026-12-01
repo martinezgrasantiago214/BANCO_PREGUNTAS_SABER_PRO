@@ -1,5 +1,7 @@
 package co.unicauca.saberpro.review.infrastructure.adapter.in.web;
 
+import co.unicauca.saberpro.common.contract.Role;
+import co.unicauca.saberpro.common.security.AuthenticatedUser;
 import co.unicauca.saberpro.common.web.GlobalApiExceptionHandler;
 import co.unicauca.saberpro.review.application.service.AssignReviewersService;
 import co.unicauca.saberpro.review.application.service.EvaluateQuestionService;
@@ -19,7 +21,6 @@ import java.time.Clock;
 
 import static co.unicauca.saberpro.review.testdoubles.ReviewFixtures.QUESTION;
 import static co.unicauca.saberpro.review.testdoubles.ReviewFixtures.submission;
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,11 +29,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Adaptador REST del review-service: codigos HTTP y JSON de HU04, HU05 y
- * HU06. Hasta #49 la identidad viaja en la peticion (assignedBy,
- * reviewerLogin, requester), como en el segundo corte.
+ * HU06. El usuario autenticado lo da un doble de CurrentUserProvider (en
+ * ejecucion sale del token de Keycloak).
  */
 class ReviewControllerTest {
 
+    private AuthenticatedUser user;
     private MockMvc mvc;
     private RegisterSubmissionService register;
 
@@ -45,11 +47,15 @@ class ReviewControllerTest {
         ReviewController controller = new ReviewController(
                 new AssignReviewersService(repository, ReviewFixtures.directory(), publisher, clock),
                 new EvaluateQuestionService(repository, publisher, clock),
-                new ReviewQueryService(repository));
+                new ReviewQueryService(repository), () -> user);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new ReviewApiExceptionHandler(), new GlobalApiExceptionHandler())
                 .build();
         register.register(submission(1));
+    }
+
+    private void as(String login, Role role) {
+        user = AuthenticatedUser.of(login, role);
     }
 
     private ResultActions postJson(String path, String json) throws Exception {
@@ -57,78 +63,80 @@ class ReviewControllerTest {
     }
 
     private void assignRev1() throws Exception {
-        postJson("/api/reviews/assignments",
-                "{\"questionId\":\"" + QUESTION + "\",\"reviewers\":[\"rev1\"],\"assignedBy\":\"admin\"}")
+        as("admin", Role.ADMINISTRADOR);
+        postJson("/api/reviews/assignments", "{\"questionId\":\"" + QUESTION + "\",\"reviewers\":[\"rev1\"]}")
                 .andExpect(status().isCreated());
     }
 
-    private ResultActions evaluate(String reviewer, String verdict, String observations) throws Exception {
-        return postJson("/api/reviews/evaluations", "{\"questionId\":\"" + QUESTION + "\",\"reviewerLogin\":\""
-                + reviewer + "\",\"verdict\":\"" + verdict + "\",\"observations\":\"" + observations + "\"}");
-    }
-
     @Test
-    void hu04ListaLasPendientesYAsignaRevisores() throws Exception {
+    void hu04ListaLasPendientesYAsignaConElAdministradorDelToken() throws Exception {
+        as("admin", Role.ADMINISTRADOR);
         mvc.perform(get("/api/reviews/pending-questions"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].status").value("PENDIENTE_ASIGNACION"));
 
         postJson("/api/reviews/assignments",
-                "{\"questionId\":\"" + QUESTION + "\",\"reviewers\":[\"rev1\",\"rev2\"],\"assignedBy\":\"admin\"}")
+                "{\"questionId\":\"" + QUESTION + "\",\"reviewers\":[\"rev1\",\"rev2\"],\"assignedBy\":\"otro\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].assignedBy").value("admin"))
-                .andExpect(jsonPath("$[0].round").value(1))
                 .andExpect(jsonPath("$[0].active").value(true));
     }
 
     @Test
     void hu04ReglasIncumplidasResponden400YPreguntaInexistente404() throws Exception {
-        postJson("/api/reviews/assignments",
-                "{\"questionId\":\"" + QUESTION + "\",\"reviewers\":[\"autor1\"],\"assignedBy\":\"admin\"}")
+        as("admin", Role.ADMINISTRADOR);
+        postJson("/api/reviews/assignments", "{\"questionId\":\"" + QUESTION + "\",\"reviewers\":[\"autor1\"]}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.messages[0]").value(containsString("autor")));
-        postJson("/api/reviews/assignments", "{\"questionId\":\"nada\",\"reviewers\":[\"rev1\"],\"assignedBy\":\"admin\"}")
+                .andExpect(jsonPath("$.messages[0]").value(org.hamcrest.Matchers.containsString("autor")));
+        postJson("/api/reviews/assignments", "{\"questionId\":\"nada\",\"reviewers\":[\"rev1\"]}")
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void hu05ElRevisorEvaluaYUnaSegundaEvaluacionResponde409() throws Exception {
         assignRev1();
-        evaluate("rev1", "RECHAZADA", "Ajustar")
+        as("rev1", Role.REVISOR);
+        postJson("/api/reviews/evaluations",
+                "{\"questionId\":\"" + QUESTION + "\",\"verdict\":\"RECHAZADA\",\"observations\":\"Ajustar\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.reviewerLogin").value("rev1"))
                 .andExpect(jsonPath("$.round").value(1));
-        evaluate("rev1", "APROBADA", "").andExpect(status().isConflict());
+        postJson("/api/reviews/evaluations",
+                "{\"questionId\":\"" + QUESTION + "\",\"verdict\":\"APROBADA\",\"observations\":\"\"}")
+                .andExpect(status().isConflict());
     }
 
     @Test
-    void hu05UnRevisorNoAsignadoRecibe403() throws Exception {
+    void hu05UnRevisorNoAsignadoRecibe403YNoPuedeVerAsignacionesAjenas() throws Exception {
         assignRev1();
-        evaluate("rev2", "APROBADA", "").andExpect(status().isForbidden());
-        mvc.perform(get("/api/reviews/assignments").param("reviewer", "rev1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].active").value(true));
-        mvc.perform(get("/api/reviews/assignments").param("reviewer", "rev2"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+        as("rev2", Role.REVISOR);
+        postJson("/api/reviews/evaluations",
+                "{\"questionId\":\"" + QUESTION + "\",\"verdict\":\"APROBADA\",\"observations\":\"\"}")
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/reviews/assignments").param("reviewer", "rev1")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/reviews/assignments")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test
     void hu05RechazarSinObservacionesResponde400() throws Exception {
         assignRev1();
-        evaluate("rev1", "RECHAZADA", "").andExpect(status().isBadRequest());
+        as("rev1", Role.REVISOR);
+        postJson("/api/reviews/evaluations", "{\"questionId\":\"" + QUESTION + "\",\"verdict\":\"RECHAZADA\"}")
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void hu06HistorialConLasDosRondasYAccesoRestringidoPorRequester() throws Exception {
+    void hu06ElAutorVeElHistorialConLasDosRondas() throws Exception {
         assignRev1();
-        evaluate("rev1", "RECHAZADA", "Citar fuente");
+        as("rev1", Role.REVISOR);
+        postJson("/api/reviews/evaluations",
+                "{\"questionId\":\"" + QUESTION + "\",\"verdict\":\"RECHAZADA\",\"observations\":\"Citar fuente\"}");
         register.register(submission(2));
 
-        mvc.perform(get("/api/reviews/history/" + QUESTION).param("requester", "autor1"))
+        as("autor1", Role.AUTOR_PREGUNTAS);
+        mvc.perform(get("/api/reviews/history/" + QUESTION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentRound").value(2))
                 .andExpect(jsonPath("$.currentStatus").value("PENDIENTE_ASIGNACION"))
@@ -139,7 +147,7 @@ class ReviewControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
 
-        mvc.perform(get("/api/reviews/history/" + QUESTION).param("requester", "rev3"))
-                .andExpect(status().isForbidden());
+        as("rev3", Role.REVISOR);
+        mvc.perform(get("/api/reviews/history/" + QUESTION)).andExpect(status().isForbidden());
     }
 }

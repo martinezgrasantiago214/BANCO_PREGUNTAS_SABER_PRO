@@ -3,6 +3,8 @@ package co.unicauca.saberpro.review.infrastructure.config;
 import co.unicauca.saberpro.common.events.DomainEventBus;
 import co.unicauca.saberpro.common.events.EventLogListener;
 import co.unicauca.saberpro.common.messaging.RabbitEventForwarder;
+import co.unicauca.saberpro.common.security.KeycloakClientCredentials;
+import co.unicauca.saberpro.common.security.ServiceTokenProvider;
 import co.unicauca.saberpro.review.application.port.in.AssignReviewersUseCase;
 import co.unicauca.saberpro.review.application.port.in.EvaluateQuestionUseCase;
 import co.unicauca.saberpro.review.application.port.in.RegisterSubmissionUseCase;
@@ -51,10 +53,22 @@ public class ReviewServiceConfig {
         return new SqliteQuestionReviewRepository("jdbc:sqlite:" + new File(dir, "review-service.db").getAbsolutePath());
     }
 
-    /** Directorio de usuarios: el user-service. El token de servicio (Keycloak) se agrega en #49. */
+    /** Token de servicio (client credentials) para llamar al user-service. */
     @Bean
-    public ReviewerDirectory reviewerDirectory(@Value("${saberpro.user-service-url}") String userServiceUrl) {
-        return new UserServiceReviewerDirectory(RestClient.builder().baseUrl(userServiceUrl).build());
+    public ServiceTokenProvider serviceTokenProvider(@Value("${saberpro.security.service-client.token-uri}") String tokenUri,
+                                                     @Value("${saberpro.security.service-client.id}") String clientId,
+                                                     @Value("${saberpro.security.service-client.secret}") String secret) {
+        return KeycloakClientCredentials.provider(tokenUri, clientId, secret);
+    }
+
+    @Bean
+    public ReviewerDirectory reviewerDirectory(@Value("${saberpro.user-service-url}") String userServiceUrl,
+                                               ServiceTokenProvider tokens) {
+        RestClient client = RestClient.builder()
+                .baseUrl(userServiceUrl)
+                .requestInterceptor(KeycloakClientCredentials.bearerInterceptor(tokens))
+                .build();
+        return new UserServiceReviewerDirectory(client);
     }
 
     /** Sujeto del patron Observer con sus observadores: el log y el reenvio al broker. */
