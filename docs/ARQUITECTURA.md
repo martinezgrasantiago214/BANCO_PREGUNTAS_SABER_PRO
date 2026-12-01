@@ -166,6 +166,8 @@ Sprint 3 (3 – 24 nov de 2026). Objetivo: HU06, seguridad con Keycloak, arquite
 
 ## 4.2 Escalabilidad — pico de asignaciones y correos
 
+**Contexto.** Durante una convocatoria Saber PRO muchos docentes trabajan a la vez: los administradores asignan revisores en bloque y cada asignación, evaluación y reenvío de una versión mejorada (HU06) genera correos para varias personas. Si los correos se enviaran dentro de la misma petición, el administrador tendría que esperar a que terminen y un pico de trabajo saturaría el servicio. Por eso el envío de correos pasa por RabbitMQ y lo atiende el notification-service, que puede tener varias réplicas.
+
 | Parte                      | Descripción                                                                                                                                                                                                                                                                                                                                       |
 |----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Fuente del estímulo**    | Administradores y revisores trabajando a la vez durante una convocatoria.                                                                                                                                                                                                                                                                         |
