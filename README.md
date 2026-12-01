@@ -1,127 +1,161 @@
-# Banco de Preguntas Saber PRO — Segundo corte (microservicios)
+# Banco de Preguntas Saber PRO
 
-Refactorizacion del monolito del primer corte a una solucion distribuida con
-**microservicios** y **arquitectura orientada a eventos** (RabbitMQ), con el
-**frontend (Java Swing) separado del backend** y comunicado por **API REST**
-a traves de un **API Gateway**.
+Sistema para que los docentes de la Universidad del Cauca construyan, revisen y mejoren las
+preguntas de selección múltiple de las pruebas Saber PRO. Proyecto de Ingeniería de Software II
+(2026.2), construido en tres iteraciones:
 
-> El codigo del monolito del primer corte sigue en el historial de git (commit
-> `74ab78d` y anteriores) y su documentacion en [`docs/primer-corte/`](docs/primer-corte).
+| Corte | Arquitectura | Atributo principal |
+|-------|--------------|--------------------|
+| 1 | Monolito de escritorio en capas (Swing, MVC, Microkernel, Tuberías y Filtros) | Modificabilidad |
+| 2 | Microservicios orientados a eventos (RabbitMQ), frontend separado por API REST y API Gateway | Escalabilidad |
+| **3** | **+ Keycloak/JWT, arquitectura limpia (DDD + hexagonal) en el review-service, todo en Docker** | **Seguridad y modificabilidad** |
 
-## Documentacion
+**Integrantes:** Oscar Alejandro Menza Chavisnan, Santiago Martínez Grajales, Andrés Felipe Florín Burbano.
 
-- Documento de arquitectura del segundo corte: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md),
-  tambien en [Word](docs/Documento-Arquitectura-Segundo-Corte.docx) y
-  [PDF](docs/Documento-Arquitectura-Segundo-Corte.pdf).
-- Diagramas C4, de contextos delimitados, de secuencia y de clases: [`docs/diagramas/`](docs/diagramas)
-  (fuente PlantUML `.puml` e imagen `.png`).
-- Documentacion del primer corte (monolito): [`docs/primer-corte/`](docs/primer-corte).
+## Documentación
+
+- **Documento de arquitectura del tercer corte:** [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md),
+  también en [Word](docs/Documento-Arquitectura-Tercer-Corte.docx) y [PDF](docs/Documento-Arquitectura-Tercer-Corte.pdf).
+- Diagramas del tercer corte (C4, DDD/hexagonal, secuencias, despliegue): [`docs/diagramas/tercer-corte/`](docs/diagramas/tercer-corte).
+- Segundo corte (microservicios): [`docs/segundo-corte/`](docs/segundo-corte).
+- Primer corte (monolito): [`docs/primer-corte/`](docs/primer-corte). Su código sigue en el historial de git
+  (commit `74ab78d` y anteriores).
+- Tablero en Jira: proyecto *Pruebas Saber Pro* (PSP).
+
+## Requisitos funcionales (historias de usuario)
+
+| HU | Jira | Historia | API principal (vía gateway) |
+|----|------|----------|-----------------------------|
+| HU01 | PSP-6 | El autor crea preguntas (validación estructural, 400 con todos los errores) | `POST /api/questions` |
+| HU02 | PSP-8 | El autor envía su Borrador a *Pendiente de revisión* (patrón State) | `PATCH /api/questions/{id}/submit-review` |
+| HU03 | PSP-9 | El autor lista, busca, filtra, pagina y edita sus preguntas | `GET /api/questions`, `PUT /api/questions/{id}` |
+| HU04 | PSP-11 | El administrador asigna de 1 a 3 revisores; se les envía un correo | `GET /api/reviews/pending-questions`, `POST /api/reviews/assignments` |
+| HU05 | PSP-44 | El revisor lista sus asignaciones y aprueba o rechaza con observaciones | `GET /api/reviews/assignments`, `POST /api/reviews/evaluations` |
+| **HU06** | **PSP-51** | **El autor ve el historial de revisiones, crea la versión mejorada de una pregunta rechazada y la reenvía (ronda n+1); se notifica a los implicados** | `GET /api/reviews/history/{id}`, `POST /api/questions/{id}/revisions`, `GET /api/questions/{id}/versions` |
+
+## Requisitos no funcionales del tercer corte
+
+| RNF | Requisito | Cómo se cumple |
+|-----|-----------|----------------|
+| RNF1 | Autenticación y autorización con JWT y un sistema externo | **Keycloak** (realm `saberpro`, importado solo). El gateway y cada servicio validan el JWT; roles `ADMINISTRADOR`, `AUTOR_PREGUNTAS`, `REVISOR` y `SERVICIO`; el usuario de cada operación sale del token. Gestión de usuarios y roles por Postman. |
+| RNF2 | Arquitectura limpia en un microservicio | **review-service** con DDD (agregado `QuestionReview`, objetos de valor, eventos de dominio) y arquitectura hexagonal (puertos y adaptadores), verificada con ArchUnit. |
+| RNF3 | Microservicios en Docker | Dockerfile multi-etapa y `docker-compose.yml` con 8 contenedores, *healthchecks* y 5 volúmenes. |
+| RNF4 | Documento final y repositorio documentado | Este README y el documento de arquitectura. |
+
+## Tecnologías
+
+Java 17 · Spring Boot 3.3 (Web, Security OAuth2 Resource Server, AMQP, Actuator) · Spring Cloud Gateway ·
+Keycloak 25 + PostgreSQL 16 · RabbitMQ 3.13 · SQLite · Java Swing · springdoc-openapi (Swagger) ·
+JUnit 5 + ArchUnit · Docker Compose · Postman/Newman.
 
 ## Arquitectura
 
 ```
- frontend (Swing) ──REST──> api-gateway :8080 ──┬──> user-service :8081          (Gestion de Usuarios)
-                                                ├──> question-service :8082      (Gestion, Validacion y Ciclo de vida de Preguntas)
-                                                └──> review-service :8083        (Revision por Pares)
+                       ┌──────────── Keycloak :8180 (+ PostgreSQL) ────────────┐
+                       │ login (usuario/clave)        JWKS / client credentials │
+ frontend (Swing) ─────┘                                                        │
+   │  Authorization: Bearer <JWT>                                               │
+   └──> api-gateway :8080 (valida JWT y rol) ──┬──> user-service      (adaptador del Admin API de Keycloak)
+                                               ├──> question-service  (HU01-HU03, versiones de HU06)
+                                               └──> review-service    (HU04-HU06, DDD + hexagonal)
 
- question-service ──┐                         ┌──> review-service        (question.submitted)
- review-service   ──┴─> RabbitMQ (saberpro.events, topic) ─┼──> question-service      (review.evaluated)
-                                                           └──> notification-service :8084 (review.assigned, review.evaluated)
+ question-service ─┐                                   ┌──> review-service       (question.submitted)
+ review-service  ──┴─> RabbitMQ (saberpro.events) ────┼──> question-service     (review.evaluated)
+                                                       └──> notification-service (review.assigned, review.evaluated,
+                                                                                  review.resubmitted)
 ```
 
-| Modulo | Que contiene |
+| Módulo | Qué contiene |
 |--------|--------------|
-| `common` | Contratos compartidos: eventos de dominio, enums del API (`QuestionStatus` con su color, `DifficultyLevel`, `Role`, `EvaluationVerdict`), reglas de los campos (`QuestionField`), bus de eventos (Observer) y manejo de errores HTTP. |
-| `user-service` | Login, registro y consulta de usuarios (SQLite propio). |
-| `question-service` | Preguntas: Builder, fabricas por tipo, validacion estructural, estados (State), SQLite propio. Publica `question.created` / `question.submitted`, consume `review.evaluated`. |
-| `review-service` | Asignacion de revisores (HU04) y evaluaciones (HU05). Consume `question.submitted`, publica `review.assigned` / `review.evaluated`. |
-| `notification-service` | Escucha eventos y envia correos (SMTP o bandeja de salida en archivo). Escala con varias instancias sobre las mismas colas. |
-| `api-gateway` | Spring Cloud Gateway: unico punto de entrada y Swagger UI unificado. |
-| `frontend` | Cliente Swing; solo conoce el gateway (via `BancoPreguntasFacade`). |
+| `common` | Contratos compartidos (eventos, enums del API), bus de eventos (Observer), manejo de errores y la seguridad común: `ResourceServerSecurityConfig`, conversión de roles de Keycloak, `CurrentUserProvider` y token de servicio (`ServiceTokenProvider`). |
+| `user-service` | Consulta y registro de usuarios sobre el Admin API de Keycloak (ya no guarda contraseñas). |
+| `question-service` | Preguntas: Builder, fábricas por tipo, validación estructural, estados (State), **versiones mejoradas** (HU06). SQLite propio. |
+| `review-service` | Asignaciones, evaluaciones y **rondas de revisión** por versión. DDD + hexagonal. SQLite propio. |
+| `notification-service` | Correos de HU04, HU05 y HU06 (SMTP o bandeja de salida en archivo). Escala con réplicas. |
+| `api-gateway` | Única entrada, validación del JWT por rol y Swagger UI unificado. |
+| `frontend` | Cliente Swing con login en Keycloak; solo habla con el gateway (`BancoPreguntasFacade`). |
 
-Cada servicio es dueno de sus datos: ninguno lee la base de datos de otro; se
-comunican por REST (consultas) o por eventos (cambios).
+## Cómo ejecutarlo con Docker
 
-## Como ejecutar
-
-Requisitos: JDK 17+ y Maven. Para los eventos, Docker (RabbitMQ).
+Requisito: Docker (con Docker Compose). No hace falta Maven ni JDK para el backend.
 
 ```bash
-mvn package -DskipTests          # compila todo y genera los jar
-
-# Opcion A: todo el backend en Docker
-docker compose up --build
-
-# Opcion B: desde el IDE / consola
-docker compose up rabbitmq       # solo el broker
-java -jar user-service/target/user-service-2.0.0.jar
-java -jar question-service/target/question-service-2.0.0.jar
-java -jar review-service/target/review-service-2.0.0.jar
-java -jar notification-service/target/notification-service-2.0.0.jar
-java -jar api-gateway/target/api-gateway-2.0.0.jar
-
-# Frontend (con el gateway arriba)
-java -jar frontend/target/frontend-2.0.0.jar
-# o: mvn -pl frontend exec:java
+docker compose up --build -d
 ```
 
-**Opcion C: VS Code con un clic.** Encender RabbitMQ una vez (`brew services start rabbitmq`
-o `docker compose up rabbitmq`), abrir *Run and Debug* (`Cmd/Ctrl + Shift + D`), elegir
-**"Banco de Preguntas (todo el sistema)"** y darle Play: arranca los 4 servicios, el gateway y
-el frontend (configuracion en `.vscode/launch.json`). Esperar unos 20 segundos antes de iniciar sesion.
+Arranca, en orden y con *healthchecks*: PostgreSQL → Keycloak (importa el realm) → RabbitMQ →
+los 4 microservicios → el gateway. La primera vez tarda unos minutos.
 
-- Swagger UI unificado: http://localhost:8080/swagger-ui.html
-- Consola de RabbitMQ: http://localhost:15672 (guest / guest)
-- Si el puerto 8080 esta ocupado: `PORT=8090` para el gateway y
-  `-Dsaberpro.gateway.url=http://localhost:8090` para el frontend.
-- Sin RabbitMQ los servicios arrancan y el API responde, pero los eventos no
-  se entregan (el health de los servicios con eventos aparece `DOWN`).
-- Datos: `~/BancoPreguntasSaberPro/` (`user-service.db`, `question-service.db`,
-  `review-service.db`, `outbox/`). Usuarios de prueba: `admin/Admin123!`, `autor1/Autor123!`,
-  `rev1/Revisor123!`, `rev2/Revisor123!`.
-- Correo real: copiar `notification-service/src/main/resources/mail.properties.example`
-  como `mail.properties` (esta en `.gitignore`).
-- Postman: `postman/BancoPreguntas-API.postman_collection.json` (18 peticiones via gateway).
+| Recurso | URL |
+|---------|-----|
+| API Gateway y Swagger UI (botón *Authorize* para el JWT) | http://localhost:8080/swagger-ui.html |
+| Consola de Keycloak | http://localhost:8180/admin (admin / admin) |
+| Consola de RabbitMQ | http://localhost:15672 (guest / guest) |
 
-## Patrones de diseno GoF
+Usuarios de prueba del realm: `admin/Admin123!`, `autor1/Autor123!`, `autor2/Autor123!`,
+`rev1/Revisor123!`, `rev2/Revisor123!`, `rev3/Revisor123!`.
 
-| Tipo | Patron | Donde |
+```bash
+docker compose up -d --scale notification-service=3   # escenario de escalabilidad
+docker compose ps                                     # estado de los contenedores
+docker compose down                                   # apagar (los volúmenes conservan los datos)
+```
+
+Para cambiar claves o el secreto del cliente de servicio, copie `.env.example` como `.env`.
+
+**Frontend de escritorio** (necesita JDK 17+ y Maven, con el backend arriba):
+
+```bash
+mvn -pl frontend -am package -DskipTests
+java -jar frontend/target/frontend-2.0.0.jar
+```
+
+Si el gateway o Keycloak están en otra dirección: `-Dsaberpro.gateway.url=...` y `-Dsaberpro.keycloak.url=...`.
+
+**Desde VS Code:** con `docker compose up -d keycloak rabbitmq` encendidos, abra *Run and Debug*,
+elija **"Banco de Preguntas (todo el sistema)"** y dele Play (configuración en `.vscode/launch.json`).
+
+## Postman
+
+[`postman/BancoPreguntas-API.postman_collection.json`](postman/BancoPreguntas-API.postman_collection.json):
+76 peticiones con 147 aserciones, en este orden:
+
+0. Tokens de Keycloak (uno por rol y el token de servicio).
+1. **Gestión de usuarios y roles en Keycloak** (Admin REST API): listar roles y usuarios, crear un usuario,
+   asignarle el rol REVISOR, verificar su token y eliminarlo.
+2. Usuarios a través del user-service.
+3. Seguridad: peticiones sin token, con token alterado y con un rol que no corresponde (401/403).
+4. Flujo completo HU01 → HU06 con dos rondas de revisión.
+5. Documentación y salud.
+
+Con el sistema en Docker, se ejecuta completa con el *Collection Runner* de Postman o con Newman:
+
+```bash
+npx newman run postman/BancoPreguntas-API.postman_collection.json
+```
+
+## Patrones de diseño
+
+| Tipo | Patrón | Dónde |
 |------|--------|-------|
-| Creacional | **Builder** | `question-service/.../domain/Question.java` (`Question.builder()`) |
-| Creacional | **Factory Method** | `question-service/.../domain/factory/QuestionFactory.java` y sus subclases (`createQuestion`, `createValidationPipeline`), cargadas por reflexion en `QuestionFactoryRegistry` |
-| Estructural | **Adapter** | `notification-service/.../channel/SmtpEmailChannelAdapter.java` adapta `SmtpMailClient` a `NotificationChannel` |
-| Estructural | **Facade** | `frontend/.../facade/BancoPreguntasFacade.java` |
-| Comportamiento | **State** | `question-service/.../domain/state/` (Borrador, PendienteRevision, Aprobada, Rechazada, Eliminada) |
-| Comportamiento | **Observer** | `common/.../events/DomainEventBus.java` (observadores: log y `RabbitEventForwarder` hacia el broker); en el frontend, `Subject`/`Observer` para refrescar pantallas |
-
-## Historias de usuario implementadas
-
-Las 5 historias del segundo corte estan completas, en `main` y en estado *Listo* en Jira.
-Los issues de GitHub de cada subtarea estan cerrados.
-
-| HU | Jira | Que hace | Donde |
-|----|------|----------|-------|
-| HU01 Crear preguntas | PSP-6 (PSP-14 a PSP-19) | El autor crea preguntas de seleccion multiple. La fabrica del tipo (Factory Method) aplica la validacion estructural completa y responde **400 con todos los errores juntos**; la pregunta valida queda en Borrador y se publica `question.created`. | `QuestionApplicationService.create`, `QuestionPipeline.validateAll`, `CreateQuestionFrame` |
-| HU02 Cambiar estado | PSP-8 (PSP-20 a PSP-23) | Boton "Enviar a revision": Borrador -> Pendiente de revision (patron State). Solo el autor (403) y solo desde Borrador (409). Publica `question.submitted`. Estados con colores y leyenda. | `QuestionApplicationService.submitForReview`, `MyQuestionsFrame` |
-| HU03 Listar mis preguntas | PSP-9 (PSP-24 a PSP-29) | Listado del autor con busqueda (enunciado, contexto y tema), filtros por estado y tema, paginacion y edicion de Borradores (403 si no es el autor, 409 si no esta en Borrador). | `QuestionApplicationService.search / update`, `MyQuestionsFrame` |
-| HU04 Asignar revisores | PSP-11 (PSP-30 a PSP-35) | El review-service registra las preguntas pendientes a partir de `question.submitted`; el administrador asigna de 1 a 3 revisores (validados contra user-service) y se publica `review.assigned`, con lo que el notification-service envia un correo a cada revisor. | `ReviewApplicationService.registerPendingQuestion / assignReviewers`, `ReviewPolicy`, `NotificationService.onReviewersAssigned`, `AssignReviewersFrame` |
-| HU05 Evaluar preguntas asignadas (nueva) | PSP-44 (PSP-45 a PSP-50) | El revisor lista sus preguntas asignadas, las lee, las aprueba o rechaza y deja observaciones (obligatorias al rechazar). **El primer revisor asignado que evalua decide el estado.** Se publica `review.evaluated`: el question-service cambia el estado y se notifica al autor y a los administradores. | `ReviewApplicationService.listAssignedTo / evaluate`, `EvaluationPolicy`, `QuestionApplicationService.applyEvaluation`, `AssignedQuestionsFrame`, `EvaluationDialog` |
-
-Flujo de punta a punta: crear (HU01) -> enviar a revision (HU02) -> asignar revisores (HU04)
--> evaluar (HU05); el autor ve el resultado y las observaciones en "Mis preguntas" (HU03).
+| Creacional | **Builder** | `Question.builder()` (question-service); `reviseWith` crea la versión n+1 |
+| Creacional | **Factory Method** | `QuestionFactory` y subclases, cargadas por reflexión en `QuestionFactoryRegistry` |
+| Estructural | **Adapter** | `SmtpEmailChannelAdapter`, `OutboxFileChannel`; los adaptadores hexagonales del review-service |
+| Estructural | **Facade** | `BancoPreguntasFacade` (frontend) |
+| Comportamiento | **State** | Estados de la pregunta; HU06 agrega `startRevision()` (solo desde Rechazada) |
+| Comportamiento | **Observer** | `DomainEventBus` + `RabbitEventForwarder`; `Subject`/`Observer` en el frontend |
+| Arquitectura | Microservicios, API Gateway, eventos, hexagonal, DDD táctico, Client Credentials | ver el [documento de arquitectura](docs/ARQUITECTURA.md#9-patrones-de-diseño-implementados) |
 
 ## Pruebas
 
-`mvn test` ejecuta **207 pruebas** JUnit 5: entidades y reglas del dominio, servicios
-de aplicacion de cada microservicio, patrones, repositorios SQLite, los codigos HTTP del
-API (200, 201, 400, 403, 404 y 409) y la logica del frontend. No necesitan RabbitMQ ni
-servidor de correo.
+`mvn test` ejecuta **303 pruebas** JUnit 5 sin Keycloak, RabbitMQ ni servidor de correo (el usuario
+autenticado y los puertos se simulan con dobles en memoria):
 
-| Modulo | Pruebas |
+| Módulo | Pruebas |
 |--------|---------|
-| common | 15 |
-| user-service | 20 |
-| question-service | 94 |
-| review-service | 42 |
-| notification-service | 17 |
-| frontend | 19 |
+| common | 33 |
+| user-service | 19 |
+| question-service | 142 |
+| review-service | 53 (incluye `HexagonalArchitectureTest` con ArchUnit) |
+| notification-service | 23 |
+| frontend | 33 |
